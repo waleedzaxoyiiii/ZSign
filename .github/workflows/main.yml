@@ -1,0 +1,37 @@
+
+name: Build ZSign
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ZSign-Phase2.zip'
+      - '.github/workflows/**'
+
+jobs:
+  build:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract project
+        run: unzip -o ZSign-Phase2.zip -d .
+
+      - name: Build ZSign
+        run: |
+          xcodebuild \
+            -project ZSign/ZSign.xcodeproj \
+            -scheme ZSign \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZSign-Simulator-Build
+          path: build/Build/Products/Debug-iphonesimulator/ZSign.app
