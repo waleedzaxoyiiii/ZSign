@@ -38,27 +38,6 @@ struct ProvisioningProfileDetails: Equatable, Sendable {
         return bundleIdentifier.hasPrefix(prefix)
     }
 
-    func compatibleBundleIdentifier(for requested: String) throws -> String {
-        guard let pattern = authorizedBundleIdentifier else { throw SignerError.profileMissingAppIdentifier }
-        if authorizes(requested) { return requested }
-        if pattern.contains("*") && !pattern.hasSuffix("*") {
-            throw SignerError.profileMissingAppIdentifier
-        }
-        guard pattern.hasSuffix("*") else { return pattern }
-
-        let allowedPrefix = String(pattern.dropLast())
-        let sanitized = requested.unicodeScalars.map { scalar -> Character in
-            let character = Character(scalar)
-            return (character.isLetter || character.isNumber || character == "_" || character == "-") ? character : "-"
-        }
-        var suffix = String(sanitized).trimmingCharacters(in: CharacterSet(charactersIn: "-_"))
-        if suffix.isEmpty { suffix = "app" }
-        if let first = suffix.first, first.isNumber { suffix = "app-" + suffix }
-        let candidate = allowedPrefix + suffix
-        guard authorizes(candidate) else { throw SignerError.profileMissingAppIdentifier }
-        return candidate
-    }
-
     func signingEntitlements(for bundleIdentifier: String) throws -> Data {
         guard authorizes(bundleIdentifier),
               let prefix = appIdentifierPrefix,

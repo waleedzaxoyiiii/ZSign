@@ -91,19 +91,9 @@ enum IPAProcessor {
             SigningDiagnostics.record(stage: "profile-preflight", error: error)
         }
 
-        let signingBundleIdentifier: String
-        if let profile {
-            signingBundleIdentifier = try profile.compatibleBundleIdentifier(for: project.bundleIdentifier)
-            if signingBundleIdentifier != project.bundleIdentifier {
-                SigningDiagnostics.record(
-                    stage: "bundle-id-remap",
-                    details: "Selected ID \(project.bundleIdentifier) is not authorized; using the profile-authorized ID \(signingBundleIdentifier)."
-                )
-            }
-        } else {
-            // Let ZSign attempt its own CMS/profile parsing if the advisory parser cannot read it.
-            signingBundleIdentifier = project.bundleIdentifier
-        }
+        // The user-selected identifier is authoritative. Validate it against the decoded
+        // profile, but never invent or substitute another identifier on the user's behalf.
+        let signingBundleIdentifier = project.bundleIdentifier
         let nestedComponents = try nestedSigningComponents(in: appBundle)
         let predictedComponentIDs = nestedComponents.map { component -> String in
             guard signingBundleIdentifier != project.originalBundleIdentifier,

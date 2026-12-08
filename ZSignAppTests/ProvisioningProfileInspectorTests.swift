@@ -35,27 +35,21 @@ final class ProvisioningProfileInspectorTests: XCTestCase {
         XCTAssertFalse(profile.authorizes("com.other.copy"))
     }
 
-    func testCompatibleIdentifierPreservesRequestedIDWhenExplicitProfileAllowsIt() throws {
-        let profile = try makeProfile(applicationIdentifier: "TEAM123456.com.example.app")
-
-        XCTAssertEqual(try profile.compatibleBundleIdentifier(for: "com.example.app"), "com.example.app")
-    }
-
-    func testCompatibleIdentifierUsesTheExplicitProfileAppIDWhenRequestedIDIsDifferent() throws {
+    func testUnauthorizedRequestedBundleIDIsRejectedWithoutSubstitution() throws {
         let profile = try makeProfile(applicationIdentifier: "Y47C459SU2.app.cassava426.copper3226")
+        let requested = "org.vendor.downloadedapp"
 
-        XCTAssertEqual(
-            try profile.compatibleBundleIdentifier(for: "org.vendor.downloadedapp"),
-            "app.cassava426.copper3226"
-        )
-    }
-
-    func testCompatibleIdentifierRemainsWithinWildcardProfilePrefix() throws {
-        let profile = try makeProfile(applicationIdentifier: "TEAM123456.com.example.*")
-        let identifier = try profile.compatibleBundleIdentifier(for: "org.vendor.downloadedapp")
-
-        XCTAssertEqual(identifier, "com.example.org-vendor-downloadedapp")
-        XCTAssertTrue(profile.authorizes(identifier))
+        XCTAssertThrowsError(try ProvisioningProfileInspector.validate(
+            profile: profile,
+            certificate: nil,
+            bundleIdentifier: requested,
+            bundleIdentifierSource: "user-edited project Bundle ID"
+        )) { error in
+            guard case SignerError.bundleIDNotAuthorized(let actual, _, _, _, _, _, _, _, _) = error else {
+                return XCTFail("Expected the selected Bundle ID to be rejected unchanged; got \(error)")
+            }
+            XCTAssertEqual(actual, requested)
+        }
     }
 
     func testWildcardInMiddleOfIdentifierDoesNotAuthorize() throws {
