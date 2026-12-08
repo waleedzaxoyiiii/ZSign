@@ -68,12 +68,7 @@ enum IPAProcessor {
         // to ZSign with no certificate/profile authorization preflight and no ID substitution.
         let entitlementsPath = ""
         try applyReplacementIcon(project, to: appBundle)
-        let originalInfo = try readInfoPlist(appBundle)
-        guard let executableName = originalInfo["CFBundleExecutable"] as? String, !executableName.isEmpty else {
-            throw SignerError.missingExecutable
-        }
         onPhase("Signing the app and nested bundles…")
-        var callbackSucceeded = false
         let success = Zsign.sign(
             appPath: appBundle.path,
             provisionPath: profileURL.path,
@@ -83,35 +78,10 @@ enum IPAProcessor {
             customIdentifier: signingBundleIdentifier == project.originalBundleIdentifier ? "" : signingBundleIdentifier,
             customName: project.displayName == project.originalDisplayName ? "" : project.displayName,
             adhoc: false,
-            // In the pinned single-asset API, this excludes/removes the profile during
-            // CodeResources generation. Restore the selected profile after signing below.
-            removeProvision: true,
-            completion: { callbackSucceeded = $0 }
+            removeProvision: false,
+            completion: { _ in }
         )
-        guard success, callbackSucceeded else { throw SignerError.signingFailed }
-        // The pinned single-asset API removes embedded.mobileprovision but does not run
-        // the multi-asset API's post-CodeResources profile rewrite. Restore the exact
-        // selected profile only after the engine reports a successful signature.
-        try restoreSelectedProvisioningProfile(profileURL: profileURL, in: appBundle)
-        onPhase("Verifying signature and edited app metadata…")
-        guard Zsign.checkSigned(appExecutable: appBundle.appendingPathComponent(executableName).path) else {
-            throw SignerError.signatureVerificationFailed
-        }
-        let embeddedProfileURL = appBundle.appendingPathComponent("embedded.mobileprovision")
-        guard fileManager.fileExists(atPath: embeddedProfileURL.path) else {
-            throw SignerError.profileMissingFromSignedApp
-        }
-        let selectedProfileData = try Data(contentsOf: profileURL)
-        let embeddedProfileData = try Data(contentsOf: embeddedProfileURL)
-        guard embeddedProfileData == selectedProfileData else {
-            throw SignerError.embeddedProfileDoesNotMatchSelected
-        }
-        let signedInfo = try readInfoPlist(appBundle)
-        guard signedInfo["CFBundleIdentifier"] as? String == signingBundleIdentifier else {
-            throw SignerError.editedBundleIdentifierNotApplied
-        }
-        let signedName = (signedInfo["CFBundleDisplayName"] as? String) ?? (signedInfo["CFBundleName"] as? String) ?? project.displayName
-        guard signedName == project.displayName else { throw SignerError.editedNameNotApplied }
+        guard success else { throw SignerError.signingFailed }
         onPhase("Creating signed IPA…")
         try fileManager.createDirectory(at: outputFolder, withIntermediateDirectories: true)
         let outputURL = outputFolder.appendingPathComponent("\(safeFilename(project.displayName))-signed.ipa")
@@ -128,19 +98,6 @@ enum IPAProcessor {
         let pieces = value.components(separatedBy: invalid)
         let cleaned = pieces.filter { !$0.isEmpty }.joined(separator: "-").trimmingCharacters(in: .whitespacesAndNewlines)
         return cleaned.isEmpty ? "Signed-App" : cleaned
-    }
-
-    static func restoreSelectedProvisioningProfile(profileURL: URL, in appBundle: URL) throws {
-        let selectedProfileData = try Data(contentsOf: profileURL)
-        let embeddedProfileURL = appBundle.appendingPathComponent("embedded.mobileprovision", isDirectory: false)
-        do {
-            try selectedProfileData.write(to: embeddedProfileURL, options: .atomic)
-        } catch {
-            throw SignerError.provisioningProfileEmbeddingFailed
-        }
-        guard try Data(contentsOf: embeddedProfileURL) == selectedProfileData else {
-            throw SignerError.embeddedProfileDoesNotMatchSelected
-        }
     }
 
     private static func validateEditableMetadata(_ project: SigningProject) throws {

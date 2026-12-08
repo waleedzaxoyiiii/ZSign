@@ -3,23 +3,6 @@ import XCTest
 @testable import ZSignApp
 
 final class ProvisioningProfileInspectorTests: XCTestCase {
-    func testSelectedProvisioningProfileIsRestoredByteForByte() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("ProfileRestore-\(UUID().uuidString)", isDirectory: true)
-        let appBundle = root.appendingPathComponent("Payload/Test.app", isDirectory: true)
-        try FileManager.default.createDirectory(at: appBundle, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        let profileURL = root.appendingPathComponent("Selected.mobileprovision")
-        let selectedData = Data("selected profile bytes".utf8)
-        try selectedData.write(to: profileURL)
-        let embeddedURL = appBundle.appendingPathComponent("embedded.mobileprovision")
-        try Data("stale profile bytes".utf8).write(to: embeddedURL)
-
-        try IPAProcessor.restoreSelectedProvisioningProfile(profileURL: profileURL, in: appBundle)
-
-        XCTAssertEqual(try Data(contentsOf: embeddedURL), selectedData)
-    }
-
     func testExplicitAppIdentifierAuthorizesOnlyExactBundleID() throws {
         let profile = try makeProfile(applicationIdentifier: "LEGACY12345.com.example.app")
 

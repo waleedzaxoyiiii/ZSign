@@ -324,11 +324,11 @@ final class SignerStore: ObservableObject {
                 }
                 lastOutput = signed
                 isSigning = false
-                statusText = "Signing and package verification succeeded. Installation is being handed to iOS."
+                statusText = "Signing succeeded. Handing installation to iOS…"
                 await installOutput(signed)
             } catch {
                 reportError(error, stage: "signing")
-                statusText = "Signing or verification failed; installation was not started."
+                statusText = "Signing failed; installation was not started."
                 isSigning = false
             }
         }
@@ -490,14 +490,12 @@ private enum PasswordKeychain {
 }
 
 enum SignerError: LocalizedError {
-    case wrongFileType(String), invalidIPA, signingFailed, cannotCreateOutput, missingBundleMetadata, missingExecutable
+    case wrongFileType(String), invalidIPA, signingFailed, cannotCreateOutput, missingBundleMetadata
     case manifestUnavailable, invalidManifest, invalidProvisioningProfile
     case signingCertificateNotYetValid, signingCertificateExpired, provisioningProfileExpired, certificateNotInProfile
     case profileMissingAppIdentifier
     case bundleIDNotAuthorized(actual: String, profileApplicationIdentifier: String, prefix: String, allowed: String, profileName: String, profileUUID: String, applicationIdentifierPrefixes: [String], teamIdentifiers: [String], bundleIdentifierSource: String)
-    case signatureVerificationFailed, profileMissingFromSignedApp, embeddedProfileDoesNotMatchSelected
-    case provisioningProfileEmbeddingFailed
-    case editedBundleIdentifierNotApplied, editedNameNotApplied, invalidAppName, invalidBundleIdentifier
+    case invalidAppName, invalidBundleIdentifier
     case unsupportedImage, iconReplacementUnsupported, cannotStartLocalServer(String)
 
     var errorDescription: String? {
@@ -507,7 +505,6 @@ enum SignerError: LocalizedError {
         case .signingFailed: "Zsign could not sign this app. Check the P12 password and that the profile supports this app."
         case .cannotCreateOutput: "The signed IPA could not be created."
         case .missingBundleMetadata: "The IPA has no readable bundle identifier."
-        case .missingExecutable: "The app executable could not be found."
         case .manifestUnavailable: "The installation manifest service could not be reached. Check the internet connection."
         case .invalidManifest: "The manifest service returned an invalid installation manifest."
         case .invalidProvisioningProfile: "The provisioning profile is invalid or cannot be decoded."
@@ -518,12 +515,6 @@ enum SignerError: LocalizedError {
         case .profileMissingAppIdentifier: "The provisioning profile has no application-identifier entitlement."
         case .bundleIDNotAuthorized(let actual, let profileApplicationIdentifier, let prefix, let allowed, let profileName, let profileUUID, let applicationIdentifierPrefixes, let teamIdentifiers, let bundleIdentifierSource):
             "The Bundle ID \(actual) from \(bundleIdentifierSource) is not authorized by the selected profile \(profileName) (UUID: \(profileUUID)). Its application-identifier is \(profileApplicationIdentifier); the extracted App ID prefix is \(prefix), ApplicationIdentifierPrefix is [\(applicationIdentifierPrefixes.joined(separator: ", "))], and TeamIdentifier is [\(teamIdentifiers.joined(separator: ", "))]. Its authorized Bundle ID pattern is \(allowed). App ID prefix and Team ID are shown separately and are not assumed to be equal. Your selected ID was not changed."
-        case .signatureVerificationFailed: "Zsign returned success, but the app executable did not pass the available signature check."
-        case .profileMissingFromSignedApp: "The signed app is missing embedded.mobileprovision."
-        case .embeddedProfileDoesNotMatchSelected: "The signed app contains a different provisioning profile from the one selected. Signing was stopped."
-        case .provisioningProfileEmbeddingFailed: "The selected provisioning profile could not be embedded. No IPA was created."
-        case .editedBundleIdentifierNotApplied: "The requested Bundle ID was not present in the signed app."
-        case .editedNameNotApplied: "The requested app name was not present in the signed app."
         case .invalidAppName: "Enter a non-empty app name."
         case .invalidBundleIdentifier: "Enter a valid reverse-DNS Bundle ID, for example com.example.app."
         case .unsupportedImage: "Choose a PNG or JPEG icon image."
