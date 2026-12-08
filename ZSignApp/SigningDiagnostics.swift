@@ -46,8 +46,6 @@ enum SigningDiagnostics {
         switch signerError {
         case .bundleIDNotAuthorized:
             return "This profile doesn't support the selected Bundle ID. Your choice was kept."
-        case .nestedComponentSigningUnsupported:
-            return "This app includes extensions that need separate signing data. No Bundle ID was changed."
         case .invalidProvisioningProfile:
             return "The profile details couldn't be read. Signing will check the profile directly."
         case .provisioningProfileExpired:

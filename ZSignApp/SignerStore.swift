@@ -495,7 +495,6 @@ enum SignerError: LocalizedError {
     case signingCertificateNotYetValid, signingCertificateExpired, provisioningProfileExpired, certificateNotInProfile
     case profileMissingAppIdentifier
     case bundleIDNotAuthorized(actual: String, profileApplicationIdentifier: String, prefix: String, allowed: String, profileName: String, profileUUID: String, applicationIdentifierPrefixes: [String], teamIdentifiers: [String], bundleIdentifierSource: String)
-    case nestedComponentSigningUnsupported([String])
     case signatureVerificationFailed, profileMissingFromSignedApp, embeddedProfileDoesNotMatchSelected
     case provisioningProfileEmbeddingFailed
     case editedBundleIdentifierNotApplied, editedNameNotApplied, invalidAppName, invalidBundleIdentifier
@@ -519,8 +518,6 @@ enum SignerError: LocalizedError {
         case .profileMissingAppIdentifier: "The provisioning profile has no application-identifier entitlement."
         case .bundleIDNotAuthorized(let actual, let profileApplicationIdentifier, let prefix, let allowed, let profileName, let profileUUID, let applicationIdentifierPrefixes, let teamIdentifiers, let bundleIdentifierSource):
             "The Bundle ID \(actual) from \(bundleIdentifierSource) is not authorized by the selected profile \(profileName) (UUID: \(profileUUID)). Its application-identifier is \(profileApplicationIdentifier); the extracted App ID prefix is \(prefix), ApplicationIdentifierPrefix is [\(applicationIdentifierPrefixes.joined(separator: ", "))], and TeamIdentifier is [\(teamIdentifiers.joined(separator: ", "))]. Its authorized Bundle ID pattern is \(allowed). App ID prefix and Team ID are shown separately and are not assumed to be equal. Your selected ID was not changed."
-        case .nestedComponentSigningUnsupported(let components):
-            "ZSign's current iOS API accepts one entitlement set and one profile for the full app. It cannot assign each nested extension its own application-identifier and profile. Components: [\(components.joined(separator: ", "))]. No altered package was produced."
         case .signatureVerificationFailed: "Zsign returned success, but the app executable did not pass the available signature check."
         case .profileMissingFromSignedApp: "The signed app is missing embedded.mobileprovision."
         case .embeddedProfileDoesNotMatchSelected: "The signed app contains a different provisioning profile from the one selected. Signing was stopped."

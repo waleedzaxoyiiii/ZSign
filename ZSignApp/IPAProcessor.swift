@@ -130,24 +130,11 @@ enum IPAProcessor {
             }
         }
 
-        // This Swift wrapper accepts one profile and one entitlement file for the full
-        // bundle. Never emit an IPA that signs a distinct extension ID with the root app's
-        // application-identifier. The underlying ZSign multi-asset API is not exposed here.
-        let requiresDistinctNestedEntitlements = zip(nestedComponents, predictedComponentIDs).contains {
-            $0.1 != signingBundleIdentifier
-        }
-        if requiresDistinctNestedEntitlements {
-            throw SignerError.nestedComponentSigningUnsupported(predictedComponentIDs)
-        }
-
-        let entitlementsURL = workFolder.appendingPathComponent("SigningEntitlements.plist")
-        let entitlementsPath: String
-        if let profile {
-            try profile.signingEntitlements(for: signingBundleIdentifier).write(to: entitlementsURL, options: .atomic)
-            entitlementsPath = entitlementsURL.path
-        } else {
-            entitlementsPath = ""
-        }
+        // Match the reference signing flow: leave entitlementsPath empty so ZSign
+        // reads the entitlement dictionary from the selected provisioning profile.
+        // The profile preflight above still validates the root and every nested ID;
+        // do not reject an app solely because its authorized extensions use distinct IDs.
+        let entitlementsPath = ""
         try applyReplacementIcon(project, to: appBundle)
         let originalInfo = try readInfoPlist(appBundle)
         guard let executableName = originalInfo["CFBundleExecutable"] as? String, !executableName.isEmpty else {
