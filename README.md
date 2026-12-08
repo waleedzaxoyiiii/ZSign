@@ -17,7 +17,7 @@ GitHub Actions runs the unit tests and packages an **unsigned** iOS IPA as a bui
 
 ## Latest IPA
 
-Download [ZSign 1.1.9 (16) — unsigned IPA](./ZSign-1.1.9-16-unsigned.ipa) from the repository files.
+Download [ZSign 1.1.10 (17) — unsigned IPA](https://github.com/waleedzaxoyiiii/ZSign/releases/download/v1.1.10/ZSign-1.1.10-17-unsigned.ipa) from Releases.
 
 ## Signing and installation flow
 
