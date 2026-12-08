@@ -63,77 +63,9 @@ enum IPAProcessor {
         try fileManager.unzipItem(at: URL(fileURLWithPath: project.sourceIPAPath), to: workFolder)
         let appBundle = try mainAppBundle(in: workFolder)
         try validateEditableMetadata(project)
-        onPhase("Checking certificate and provisioning profile…")
-        // Some valid PKCS#12 variants cannot be inspected by iOS Security. Do not treat
-        // that inspection failure as proof that the password is wrong: let ZSign try it.
-        let inspectedCertificate: InspectedCertificate?
-        do {
-            inspectedCertificate = try CertificateInspector.inspect(p12URL: p12URL, password: password)
-        } catch {
-            inspectedCertificate = nil
-            SigningDiagnostics.record(stage: "certificate-preflight", error: error)
-        }
-        if let inspectedCertificate {
-            if let start = inspectedCertificate.details.validFrom, start > Date() {
-                throw SignerError.signingCertificateNotYetValid
-            }
-            if let expiry = inspectedCertificate.details.expiresAt, expiry <= Date() {
-                throw SignerError.signingCertificateExpired
-            }
-        }
-        // Profile decoding is advisory. If a supported CMS/plist representation is not
-        // readable here, let ZSign's own CMS parser decide rather than rejecting early.
-        let profile: ProvisioningProfileDetails?
-        do {
-            profile = try ProvisioningProfileInspector.inspect(url: profileURL)
-        } catch {
-            profile = nil
-            SigningDiagnostics.record(stage: "profile-preflight", error: error)
-        }
-
-        // The user-selected identifier is authoritative. Validate it against the decoded
-        // profile, but never invent or substitute another identifier on the user's behalf.
         let signingBundleIdentifier = project.bundleIdentifier
-        let nestedComponents = try nestedSigningComponents(in: appBundle)
-        let predictedComponentIDs = nestedComponents.map { component -> String in
-            guard signingBundleIdentifier != project.originalBundleIdentifier,
-                  !project.originalBundleIdentifier.isEmpty else { return component.bundleIdentifier }
-            // Match ZSign's nested Bundle ID replacement using the profile-authorized root ID.
-            return component.bundleIdentifier.replacingOccurrences(of: project.originalBundleIdentifier, with: signingBundleIdentifier)
-        }
-        let componentSummary = nestedComponents.enumerated().map { index, component in
-            "\(component.relativePath):\(predictedComponentIDs[index])"
-        }.joined(separator: ", ")
-        SigningDiagnostics.record(
-            stage: "bundle-inventory",
-            details: "Root original=\(project.originalBundleIdentifier); selected=\(project.bundleIdentifier); nested=[\(componentSummary)]"
-        )
-
-        if let profile {
-            try ProvisioningProfileInspector.validate(
-                profile: profile,
-                certificate: inspectedCertificate?.certificateData,
-                bundleIdentifier: signingBundleIdentifier,
-                bundleIdentifierSource: signingBundleIdentifier == project.bundleIdentifier
-                    ? (project.bundleIdentifier == project.originalBundleIdentifier
-                        ? "IPA Info.plist CFBundleIdentifier"
-                        : "user-edited project Bundle ID")
-                    : "profile-authorized App ID selected during signing"
-            )
-            for componentID in predictedComponentIDs where !profile.authorizes(componentID) {
-                try ProvisioningProfileInspector.validate(
-                    profile: profile,
-                    certificate: nil,
-                    bundleIdentifier: componentID,
-                    bundleIdentifierSource: "embedded extension or nested app"
-                )
-            }
-        }
-
-        // Match the reference signing flow: leave entitlementsPath empty so ZSign
-        // reads the entitlement dictionary from the selected provisioning profile.
-        // The profile preflight above still validates the root and every nested ID;
-        // do not reject an app solely because its authorized extensions use distinct IDs.
+        // Match the reference flow: pass the user's selected P12 and profile directly
+        // to ZSign with no certificate/profile authorization preflight and no ID substitution.
         let entitlementsPath = ""
         try applyReplacementIcon(project, to: appBundle)
         let originalInfo = try readInfoPlist(appBundle)
@@ -234,26 +166,6 @@ enum IPAProcessor {
             throw SignerError.invalidIPA
         }
         return values
-    }
-
-    private static func nestedSigningComponents(in appBundle: URL) throws -> [(relativePath: String, bundleIdentifier: String)] {
-        guard let enumerator = FileManager.default.enumerator(
-            at: appBundle,
-            includingPropertiesForKeys: [.isDirectoryKey],
-            options: [.skipsHiddenFiles]
-        ) else { return [] }
-        var components: [(relativePath: String, bundleIdentifier: String)] = []
-        for case let url as URL in enumerator {
-            let suffix = url.pathExtension.lowercased()
-            guard suffix == "appex" || suffix == "app",
-                  (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { continue }
-            let infoURL = url.appendingPathComponent("Info.plist")
-            guard let data = try? Data(contentsOf: infoURL),
-                  let info = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any],
-                  let bundleID = info["CFBundleIdentifier"] as? String, !bundleID.isEmpty else { continue }
-            components.append((String(url.path.dropFirst(appBundle.path.count + 1)), bundleID))
-        }
-        return components
     }
 
     private static func extractLooseIcons(
