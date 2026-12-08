@@ -15,6 +15,10 @@ xcodebuild -resolvePackageDependencies -project ZSign.xcodeproj -scheme ZSignApp
 
 GitHub Actions runs the unit tests and packages an **unsigned** iOS IPA as a build artifact. An unsigned IPA is not installable on an iPhone until it is signed with a valid identity and provisioning profile.
 
+## Latest IPA
+
+Download [ZSign 1.1.9 (16) — unsigned IPA](./ZSign-1.1.9-16-unsigned.ipa) from the repository files.
+
 ## Signing and installation flow
 
 P12 and provisioning-profile import, password storage in iOS Keychain, the ZSign invocation, and the loopback-server/OTA-manifest/`itms-services` iOS handoff are maintained in the existing signing implementation. The app validates the selected Bundle ID against the actual profile and never changes the user's chosen identifier silently.
