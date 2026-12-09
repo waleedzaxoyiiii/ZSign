@@ -2,6 +2,10 @@
 
 ZSign is a SwiftUI IPA signing and on-device installation app. The maintained iOS source is in `ZSignApp/`; XcodeGen configuration is in `project.yml`, with the signing engine pinned as the `Zsign` submodule.
 
+**Latest IPA:** [Download ZSign 1.1.11 (18) — unsigned IPA](https://github.com/waleedzaxoyiiii/ZSign/releases/download/v1.1.11/ZSign-1.1.11-18-unsigned.ipa) · [Release notes](https://github.com/waleedzaxoyiiii/ZSign/releases/tag/v1.1.11)
+
+The CI-generated IPA is unsigned and cannot be installed until signed with a valid identity and provisioning profile.
+
 The previous `ZSign-Phase2.zip` upload is retained in the repository, but the build workflow now builds and tests the real source tree instead of extracting that prototype archive.
 
 ## Build
@@ -13,11 +17,7 @@ xcodegen generate --spec project.yml
 xcodebuild -resolvePackageDependencies -project ZSign.xcodeproj -scheme ZSignApp
 ```
 
-GitHub Actions runs the unit tests and packages an **unsigned** iOS IPA as a build artifact. An unsigned IPA is not installable on an iPhone until it is signed with a valid identity and provisioning profile.
-
-## Latest IPA
-
-Download [ZSign 1.1.11 (18) — unsigned IPA](https://github.com/waleedzaxoyiiii/ZSign/releases/download/v1.1.11/ZSign-1.1.11-18-unsigned.ipa) from Releases.
+GitHub Actions runs the unit tests and packages an unsigned iOS IPA as a build artifact.
 
 ## Signing and installation flow
 
