@@ -3,9 +3,11 @@ import WebKit
 
 struct IPAWebBrowserScreen: View {
     @ObservedObject var store: SignerStore
+    let onImportedIPA: () -> Void
     @StateObject private var browser = IPAWebBrowserController()
     @State private var address = ""
     @State private var isDownloading = false
+    @State private var downloadProgress: Double?
     @State private var downloadTask: Task<Void, Never>?
     @State private var message: String?
     @AppStorage("appearance.theme") private var themeMode = "dark"
@@ -41,7 +43,18 @@ struct IPAWebBrowserScreen: View {
                             .disabled(!browser.webView.canGoForward)
                         Button { browser.webView.reload() } label: { Image(systemName: "arrow.clockwise") }
                         Spacer()
-                        if isDownloading { ProgressView().tint(SigningPalette.accent) }
+                        if isDownloading {
+                            if let downloadProgress {
+                                ProgressView(value: downloadProgress)
+                                    .tint(SigningPalette.accent)
+                                    .frame(width: 54)
+                                Text("\(Int((downloadProgress * 100).rounded()))%")
+                                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(SigningPalette.accent)
+                            } else {
+                                ProgressView().tint(SigningPalette.accent)
+                            }
+                        }
                         Button {
                             guard let url = URL(string: address) else { return }
                             startDownload(from: url)
@@ -116,13 +129,23 @@ struct IPAWebBrowserScreen: View {
             return
         }
         isDownloading = true
+        downloadProgress = nil
         message = "Downloading IPA…"
         defer {
             isDownloading = false
+            downloadProgress = nil
             downloadTask = nil
         }
         do {
-            let (temporaryURL, response) = try await URLSession.shared.download(from: url)
+            let progressDelegate = BrowserDownloadProgressDelegate { progress in
+                Task { @MainActor in
+                    self.downloadProgress = progress
+                    if let progress {
+                        self.message = "Downloading IPA (\(Int((progress * 100).rounded()))%)…"
+                    }
+                }
+            }
+            let (temporaryURL, response) = try await URLSession.shared.download(from: url, delegate: progressDelegate)
             guard response.url?.scheme?.lowercased() == "https",
                   let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
                 try? FileManager.default.removeItem(at: temporaryURL)
@@ -142,13 +165,31 @@ struct IPAWebBrowserScreen: View {
                 .appendingPathComponent("ZSign-Browser-\(UUID().uuidString).ipa")
             try FileManager.default.moveItem(at: temporaryURL, to: destination)
             if store.importDownloadedIPA(destination) {
-                message = "IPA downloaded. Reading its app information…"
+                message = "Downloaded IPA added to Projects. Reading its app information…"
+                onImportedIPA()
             } else {
                 message = "Another file is being imported. The downloaded temporary file was removed."
             }
         } catch {
             message = Task.isCancelled ? "Download canceled." : error.localizedDescription
         }
+    }
+}
+
+private final class BrowserDownloadProgressDelegate: NSObject, URLSessionDownloadDelegate {
+    private let onProgress: (Double?) -> Void
+
+    init(onProgress: @escaping (Double?) -> Void) {
+        self.onProgress = onProgress
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                    didWriteData bytesWritten: Int64, totalBytesWritten: Int64,
+                    totalBytesExpectedToWrite: Int64) {
+        let progress = totalBytesExpectedToWrite > 0
+            ? min(1, Double(totalBytesWritten) / Double(totalBytesExpectedToWrite))
+            : nil
+        DispatchQueue.main.async { self.onProgress(progress) }
     }
 }
 

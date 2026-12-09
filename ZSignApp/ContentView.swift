@@ -17,7 +17,7 @@ struct ContentView: View {
             ProjectsScreen(store: store, onImport: { showImporter(.ipa) })
                 .tabItem { Label("Projects", systemImage: "cube.box.fill") }
                 .tag(MainTab.library)
-            IPAWebBrowserScreen(store: store)
+            IPAWebBrowserScreen(store: store, onImportedIPA: { selectedTab = .library })
                 .tabItem { Label("Browser", systemImage: "safari") }
                 .tag(MainTab.browser)
             SettingsHomeScreen(store: store, onImport: showImporter)
@@ -30,6 +30,7 @@ struct ContentView: View {
         }
         .tint(Color(hex: accentHex))
         .preferredColorScheme(SigningPalette.colorScheme(for: themeMode))
+        .onOpenURL { openSharedFile($0) }
         .sheet(item: $importKind) { kind in
             SystemFileImporterView(allowedContentTypes: kind.contentTypes) { urls in
                 importKind = nil
@@ -48,25 +49,40 @@ struct ContentView: View {
     }
 
     private func showImporter(_ kind: ImportKind) { importKind = kind }
+
+    private func openSharedFile(_ url: URL) {
+        guard url.isFileURL else { return }
+        let kind: ImportKind
+        switch url.pathExtension.lowercased() {
+        case "ipa": kind = .ipa
+        case "p12": kind = .p12
+        case "mobileprovision": kind = .profile
+        default:
+            store.errorMessage = "ZSign can open IPA, P12, and mobileprovision files."
+            return
+        }
+        selectedTab = url.pathExtension.lowercased() == "ipa" ? .library : .settings
+        store.importFile(url, as: kind)
+    }
 }
 
 private struct GlassTabBar: View {
     @Binding var selection: MainTab
 
     var body: some View {
+        bar.glassEffect(.regular.interactive(), in: Capsule())
+    }
+
+    private var bar: some View {
         HStack(spacing: 7) {
             tabButton(.library, title: "Projects", symbol: "cube.box.fill")
             tabButton(.browser, title: "Browser", symbol: "safari.fill")
             tabButton(.settings, title: "Settings", symbol: "gearshape.fill")
         }
         .padding(8)
-        .background(.ultraThinMaterial, in: Capsule())
-        .overlay(Capsule().stroke(SigningPalette.border, lineWidth: 1))
-        .shadow(color: .black.opacity(0.18), radius: 18, y: 7)
         .padding(.horizontal, 26)
         .padding(.top, 7)
         .padding(.bottom, 6)
-        .background(.clear)
     }
 
     private func tabButton(_ tab: MainTab, title: String, symbol: String) -> some View {

@@ -2,15 +2,15 @@ name: ZSign
 options:
   bundleIdPrefix: com.zsign
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "27.0"
   createIntermediateGroups: true
 settings:
   base:
     SWIFT_VERSION: "5.0"
     PRODUCT_BUNDLE_IDENTIFIER: com.zsign.app
-    MARKETING_VERSION: 1.1.13
-    CURRENT_PROJECT_VERSION: 20
-    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    MARKETING_VERSION: 1.1.14
+    CURRENT_PROJECT_VERSION: 21
+    IPHONEOS_DEPLOYMENT_TARGET: "27.0"
     TARGETED_DEVICE_FAMILY: "1,2"
     GENERATE_INFOPLIST_FILE: YES
     INFOPLIST_KEY_UILaunchScreen_Generation: YES
@@ -31,6 +31,35 @@ targets:
     platform: iOS
     sources:
       - path: ZSignApp
+    info:
+      path: Generated/ZSignApp-Info.plist
+      properties:
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: iOS App Archive
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.zsign.ipa
+          - CFBundleTypeName: PKCS#12 Signing Certificate
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.rsa.pkcs-12
+          - CFBundleTypeName: Provisioning Profile
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.apple.mobileprovision
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.zsign.ipa
+            UTTypeDescription: iOS app archive
+            UTTypeConformsTo:
+              - public.data
+              - public.content
+              - public.zip-archive
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - ipa
     dependencies:
       - package: Zsign
         product: Zsign
