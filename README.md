@@ -2,7 +2,7 @@
 
 ZSign is a SwiftUI IPA signing and on-device installation app. The maintained iOS source is in `ZSignApp/`; XcodeGen configuration is in `project.yml`, with the signing engine pinned as the `Zsign` submodule.
 
-**Latest IPA:** [Download ZSign 1.1.12 (19) — unsigned IPA](https://github.com/waleedzaxoyiiii/ZSign/releases/download/v1.1.12/ZSign-1.1.12-19-unsigned.ipa) · [Release notes](https://github.com/waleedzaxoyiiii/ZSign/releases/tag/v1.1.12)
+**Latest IPA:** [Download ZSign 1.1.13 (20) — unsigned IPA](https://github.com/waleedzaxoyiiii/ZSign/releases/download/v1.1.13/ZSign-1.1.13-20-unsigned.ipa) · [Release notes](https://github.com/waleedzaxoyiiii/ZSign/releases/tag/v1.1.13)
 
 The CI-generated IPA is unsigned and cannot be installed until signed with a valid identity and provisioning profile.
 
