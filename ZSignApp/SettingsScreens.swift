@@ -24,8 +24,7 @@ struct ProjectOrderSettingsScreen: View {
                             .font(.system(size: 12)).foregroundStyle(SigningPalette.secondary)
                     }
                     .padding(16)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(SigningPalette.border, lineWidth: 1))
+                    .settingsPanel(cornerRadius: 18)
                 }
                 .padding(18)
             }
@@ -69,8 +68,7 @@ struct BrowserDataSettingsScreen: View {
                     }
                 }
                 .padding(18)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(SigningPalette.border, lineWidth: 1))
+                .settingsPanel(cornerRadius: 18)
                 Spacer(minLength: 0)
             }
             .padding(18)
@@ -142,8 +140,7 @@ struct AppearanceSettingsScreen: View {
                         }
                     }
                     .padding(18)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(SigningPalette.border, lineWidth: 1))
+                    .settingsPanel(cornerRadius: 18)
 
                     Text("The glass-style panels follow the selected system appearance. Accent colors affect buttons and interactive controls.")
                         .font(.system(size: 13)).foregroundStyle(SigningPalette.secondary)
@@ -192,8 +189,7 @@ struct StorageSettingsScreen: View {
                             .font(.system(size: 12)).foregroundStyle(SigningPalette.secondary)
                     }
                     .padding(18)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(SigningPalette.border, lineWidth: 1))
+                    .settingsPanel(cornerRadius: 18)
 
                     VStack(alignment: .leading, spacing: 16) {
                         Text("Location Breakdown").font(.system(size: 18, weight: .bold, design: .rounded)).foregroundStyle(SigningPalette.primary)
@@ -202,8 +198,7 @@ struct StorageSettingsScreen: View {
                         usageRow("Signed IPA Outputs", bytes: outputBytes, color: SigningPalette.accent)
                     }
                     .padding(18)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(SigningPalette.border, lineWidth: 1))
+                    .settingsPanel(cornerRadius: 18)
 
                     VStack(alignment: .leading, spacing: 13) {
                         Text("Cleanup Items").font(.system(size: 18, weight: .bold, design: .rounded)).foregroundStyle(SigningPalette.primary)
@@ -233,8 +228,7 @@ struct StorageSettingsScreen: View {
                         }
                     }
                     .padding(18)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(SigningPalette.border, lineWidth: 1))
+                    .settingsPanel(cornerRadius: 18)
                 }
                 .padding(18)
             }
@@ -292,5 +286,22 @@ struct StorageSettingsScreen: View {
             total += Int64((try? item.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         }
         return total
+    }
+}
+
+private extension View {
+    func settingsPanel(cornerRadius: CGFloat) -> some View {
+        background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(SigningPalette.border, lineWidth: 1)
+            }
+            .overlay(alignment: .top) {
+                Rectangle()
+                    .fill(SigningPalette.accent.opacity(0.8))
+                    .frame(height: 2)
+                    .padding(.horizontal, 20)
+                    .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            }
     }
 }
