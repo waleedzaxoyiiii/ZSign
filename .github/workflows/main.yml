@@ -29,7 +29,7 @@ permissions:
 jobs:
   build:
     name: Test and build ZSign
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - name: Checkout source and signing engine
@@ -50,7 +50,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          simulator_id="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; data=json.load(sys.stdin); devices=[d for group in data["devices"].values() for d in group if d["isAvailable"]]; print(next((d["udid"] for d in devices if "iPhone" in d["name"]), devices[0]["udid"]))')"
+          simulator_id="$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          data = json.load(sys.stdin)
+          candidates = []
+          for runtime, devices in data["devices"].items():
+              match = re.search(r"iOS-(\d+)-(\d+)", runtime)
+              if match and tuple(map(int, match.groups())) >= (27, 0):
+                  candidates.extend(device for device in devices if device["isAvailable"])
+          if not candidates:
+              raise SystemExit("No iOS 27 or newer simulator runtime is available")
+          device = next((item for item in candidates if "iPhone" in item["name"]), candidates[0])
+          print(device["udid"])
+          ')"
           xcodebuild \
             -project ZSign.xcodeproj \
             -scheme ZSignApp \
