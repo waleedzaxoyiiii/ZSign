@@ -20,9 +20,13 @@ struct ContentView: View {
             IPAWebBrowserScreen(store: store)
                 .tabItem { Label("Browser", systemImage: "safari") }
                 .tag(MainTab.browser)
-            CredentialScreen(store: store, onImport: showImporter)
+            SettingsHomeScreen(store: store, onImport: showImporter)
                 .tabItem { Label("Settings", systemImage: "gearshape") }
                 .tag(MainTab.settings)
+        }
+        .toolbar(.hidden, for: .tabBar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            GlassTabBar(selection: $selectedTab)
         }
         .tint(Color(hex: accentHex))
         .preferredColorScheme(SigningPalette.colorScheme(for: themeMode))
@@ -44,6 +48,48 @@ struct ContentView: View {
     }
 
     private func showImporter(_ kind: ImportKind) { importKind = kind }
+}
+
+private struct GlassTabBar: View {
+    @Binding var selection: MainTab
+
+    var body: some View {
+        HStack(spacing: 7) {
+            tabButton(.library, title: "Projects", symbol: "cube.box.fill")
+            tabButton(.browser, title: "Browser", symbol: "safari.fill")
+            tabButton(.settings, title: "Settings", symbol: "gearshape.fill")
+        }
+        .padding(8)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().stroke(SigningPalette.border, lineWidth: 1))
+        .shadow(color: .black.opacity(0.18), radius: 18, y: 7)
+        .padding(.horizontal, 26)
+        .padding(.top, 7)
+        .padding(.bottom, 6)
+        .background(.clear)
+    }
+
+    private func tabButton(_ tab: MainTab, title: String, symbol: String) -> some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.18)) { selection = tab }
+        } label: {
+            VStack(spacing: 4) {
+                Image(systemName: symbol).font(.system(size: 19, weight: .semibold))
+                Text(title).font(.system(size: 10, weight: selection == tab ? .semibold : .medium))
+            }
+            .foregroundStyle(selection == tab ? SigningPalette.accent : SigningPalette.secondary)
+            .frame(maxWidth: .infinity)
+            .frame(height: 48)
+            .background {
+                if selection == tab {
+                    Capsule().fill(SigningPalette.accent.opacity(0.13)).padding(.horizontal, 3)
+                }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+    }
 }
 
 private extension ImportKind {
@@ -409,13 +455,11 @@ struct ProjectEditorScreen: View {
     }
 }
 
-private struct CredentialScreen: View {
+private struct SettingsHomeScreen: View {
     @ObservedObject var store: SignerStore
     let onImport: (ImportKind) -> Void
     @AppStorage("appearance.theme") private var themeMode = "dark"
     @AppStorage("appearance.accentHex") private var accentHex = "#F5AB38"
-    @AppStorage("credentials.p12DisplayName") private var p12DisplayName = ""
-    @AppStorage("credentials.profileDisplayName") private var profileDisplayName = ""
 
     var body: some View {
         NavigationStack {
@@ -437,16 +481,58 @@ private struct CredentialScreen: View {
                                 .foregroundStyle(SigningPalette.primary)
                         }
                         .listRowBackground(SigningPalette.panel)
+                        NavigationLink {
+                            CertificatesSettingsScreen(store: store, onImport: onImport)
+                        } label: {
+                            Label("Certificates", systemImage: "key.fill")
+                                .foregroundStyle(SigningPalette.primary)
+                        }
+                        .listRowBackground(SigningPalette.panel)
                     }
-                    Section {
-                        Text("Import your P12 and provisioning profile once. Swipe either row left to delete only that item.")
-                            .font(.system(size: 13)).foregroundStyle(SigningPalette.secondary)
-                            .listRowBackground(SigningPalette.background)
+                    Section("APP OPTIONS") {
+                        NavigationLink {
+                            ProjectOrderSettingsScreen()
+                        } label: {
+                            Label("Project Order", systemImage: "arrow.up.arrow.down")
+                                .foregroundStyle(SigningPalette.primary)
+                        }
+                        .listRowBackground(SigningPalette.panel)
+                        NavigationLink {
+                            BrowserDataSettingsScreen()
+                        } label: {
+                            Label("Browser Data", systemImage: "hand.raised.fill")
+                                .foregroundStyle(SigningPalette.primary)
+                        }
+                        .listRowBackground(SigningPalette.panel)
                     }
+                }
+                .scrollContentBackground(.hidden)
+                .listStyle(.insetGrouped)
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .tint(Color(hex: accentHex))
+            .preferredColorScheme(SigningPalette.colorScheme(for: themeMode))
+        }
+    }
+}
+
+private struct CertificatesSettingsScreen: View {
+    @ObservedObject var store: SignerStore
+    let onImport: (ImportKind) -> Void
+    @AppStorage("appearance.theme") private var themeMode = "dark"
+    @AppStorage("appearance.accentHex") private var accentHex = "#F5AB38"
+    @AppStorage("credentials.p12DisplayName") private var p12DisplayName = ""
+    @AppStorage("credentials.profileDisplayName") private var profileDisplayName = ""
+
+    var body: some View {
+        ZStack {
+                SigningPalette.background.ignoresSafeArea()
+                List {
                     Section("SIGN CERTIFICATES") {
                         if let p12URL = store.p12URL {
                             VStack(alignment: .leading, spacing: 8) {
-                                TextField(p12URL.deletingPathExtension().lastPathComponent, text: $p12DisplayName)
+                                TextField(p12DisplayName.isEmpty ? (store.certificateDetails?.subject ?? "P12 Certificate") : "Certificate display name", text: $p12DisplayName)
                                     .font(.system(size: 15, weight: .semibold)).textFieldStyle(SigningFieldStyle())
                                     .accessibilityLabel("Certificate display name")
                                 if let details = store.certificateDetails {
@@ -519,7 +605,7 @@ private struct CredentialScreen: View {
                     Section("PROVISIONING PROFILE") {
                         if let profileURL = store.profileURL {
                             VStack(alignment: .leading, spacing: 7) {
-                                TextField(profileURL.deletingPathExtension().lastPathComponent, text: $profileDisplayName)
+                                TextField(profileDisplayName.isEmpty ? (store.profileDetails?.name ?? "Provisioning Profile") : "Profile display name", text: $profileDisplayName)
                                     .font(.system(size: 15, weight: .semibold)).textFieldStyle(SigningFieldStyle())
                                     .accessibilityLabel("Provisioning profile display name")
                                 if let details = store.profileDetails {
@@ -580,11 +666,10 @@ private struct CredentialScreen: View {
                 .scrollContentBackground(.hidden)
                 .listStyle(.insetGrouped)
             }
-            .navigationTitle("Settings")
+            .navigationTitle("Certificates")
             .navigationBarTitleDisplayMode(.inline)
             .tint(Color(hex: accentHex))
             .preferredColorScheme(SigningPalette.colorScheme(for: themeMode))
-        }
     }
 
     private func certificateState(_ certificate: SigningCertificateDetails) -> String {

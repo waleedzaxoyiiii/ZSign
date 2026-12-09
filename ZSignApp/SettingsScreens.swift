@@ -1,4 +1,104 @@
 import SwiftUI
+import WebKit
+
+struct ProjectOrderSettingsScreen: View {
+    @AppStorage("projects.sortOrder") private var sortOrder = "recent"
+    @AppStorage("appearance.theme") private var themeMode = "dark"
+    @AppStorage("appearance.accentHex") private var accentHex = "#F5AB38"
+
+    var body: some View {
+        ZStack {
+            SigningPalette.background.ignoresSafeArea()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("Choose how imported IPA projects are arranged.")
+                        .font(.system(size: 14)).foregroundStyle(SigningPalette.secondary)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Picker("Project order", selection: $sortOrder) {
+                            Text("Recently Added").tag("recent")
+                            Text("App Name").tag("name")
+                            Text("Largest IPA").tag("largest")
+                        }
+                        .pickerStyle(.inline)
+                        Text("This changes list order only. It does not modify the IPA or its signing settings.")
+                            .font(.system(size: 12)).foregroundStyle(SigningPalette.secondary)
+                    }
+                    .padding(16)
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(SigningPalette.border, lineWidth: 1))
+                }
+                .padding(18)
+            }
+        }
+        .navigationTitle("Project Order")
+        .navigationBarTitleDisplayMode(.inline)
+        .tint(Color(hex: accentHex))
+        .preferredColorScheme(SigningPalette.colorScheme(for: themeMode))
+    }
+}
+
+struct BrowserDataSettingsScreen: View {
+    @State private var confirmClear = false
+    @State private var isClearing = false
+    @State private var message: String?
+    @AppStorage("appearance.theme") private var themeMode = "dark"
+    @AppStorage("appearance.accentHex") private var accentHex = "#F5AB38"
+
+    var body: some View {
+        ZStack {
+            SigningPalette.background.ignoresSafeArea()
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Website Data")
+                        .font(.system(size: 19, weight: .bold, design: .rounded)).foregroundStyle(SigningPalette.primary)
+                    Text("Remove cookies, cached files, and local website data saved by the in-app browser. This may sign you out of websites. It does not remove IPA projects or signing credentials.")
+                        .font(.system(size: 13)).foregroundStyle(SigningPalette.secondary)
+                    Button { confirmClear = true } label: {
+                        HStack {
+                            if isClearing { ProgressView().tint(SigningPalette.onAccent) }
+                            Text(isClearing ? "Clearing…" : "Clear Browser Website Data")
+                                .font(.system(size: 14, weight: .bold))
+                        }
+                        .frame(maxWidth: .infinity).padding(.vertical, 13)
+                        .background(SigningPalette.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .foregroundStyle(SigningPalette.onAccent)
+                    }
+                    .disabled(isClearing)
+                    if let message {
+                        Text(message).font(.system(size: 12)).foregroundStyle(SigningPalette.secondary)
+                    }
+                }
+                .padding(18)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(SigningPalette.border, lineWidth: 1))
+                Spacer(minLength: 0)
+            }
+            .padding(18)
+        }
+        .navigationTitle("Browser Data")
+        .navigationBarTitleDisplayMode(.inline)
+        .tint(Color(hex: accentHex))
+        .preferredColorScheme(SigningPalette.colorScheme(for: themeMode))
+        .confirmationDialog("Clear all in-app browser website data?", isPresented: $confirmClear, titleVisibility: .visible) {
+            Button("Clear Website Data", role: .destructive, action: clearWebsiteData)
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private func clearWebsiteData() {
+        isClearing = true
+        message = nil
+        WKWebsiteDataStore.default().removeData(
+            ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),
+            modifiedSince: .distantPast
+        ) {
+            DispatchQueue.main.async {
+                isClearing = false
+                message = "In-app browser website data was cleared."
+            }
+        }
+    }
+}
 
 struct AppearanceSettingsScreen: View {
     @AppStorage("appearance.theme") private var themeMode = "dark"

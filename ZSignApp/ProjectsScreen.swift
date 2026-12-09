@@ -5,13 +5,23 @@ struct ProjectsScreen: View {
     @ObservedObject var store: SignerStore
     let onImport: () -> Void
     @State private var searchText = ""
+    @AppStorage("projects.sortOrder") private var sortOrder = "recent"
     @AppStorage("appearance.theme") private var themeMode = "dark"
     @AppStorage("appearance.accentHex") private var accentHex = "#F5AB38"
 
     private var visibleProjects: [SigningProject] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return store.projects }
-        return store.projects.filter {
+        let ordered: [SigningProject]
+        switch sortOrder {
+        case "name":
+            ordered = store.projects.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
+        case "largest":
+            ordered = store.projects.sorted { $0.fileSizeBytes > $1.fileSizeBytes }
+        default:
+            ordered = store.projects
+        }
+        guard !query.isEmpty else { return ordered }
+        return ordered.filter {
             $0.displayName.localizedCaseInsensitiveContains(query) ||
             $0.bundleIdentifier.localizedCaseInsensitiveContains(query)
         }
