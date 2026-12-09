@@ -4,6 +4,7 @@ import UIKit
 struct ProjectsScreen: View {
     @ObservedObject var store: SignerStore
     let onImport: () -> Void
+    let onOpenBrowser: () -> Void
     @State private var searchText = ""
     @AppStorage("projects.sortOrder") private var sortOrder = "recent"
     @AppStorage("appearance.theme") private var themeMode = "dark"
@@ -33,35 +34,6 @@ struct ProjectsScreen: View {
                 SigningPalette.background.ignoresSafeArea()
                 ScrollView {
                     VStack(spacing: 18) {
-                        HStack {
-                            Text("Projects")
-                                .font(.system(size: 30, weight: .bold, design: .rounded))
-                                .foregroundStyle(SigningPalette.primary)
-                            Spacer()
-                            Button(action: onImport) {
-                                Image(systemName: "plus")
-                                    .font(.system(size: 19, weight: .bold))
-                                    .foregroundStyle(SigningPalette.accent)
-                                    .frame(width: 48, height: 48)
-                                    .background(.ultraThinMaterial, in: Circle())
-                                    .overlay(Circle().stroke(SigningPalette.border, lineWidth: 1))
-                            }
-                            .accessibilityLabel("Add IPA project")
-                            .disabled(store.isImporting || store.isSigning)
-                        }
-
-                        HStack(spacing: 10) {
-                            Image(systemName: "magnifyingglass").foregroundStyle(SigningPalette.secondary)
-                            TextField("Search Projects", text: $searchText)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                                .foregroundStyle(SigningPalette.primary)
-                        }
-                        .padding(.horizontal, 15)
-                        .frame(height: 48)
-                        .background(.ultraThinMaterial, in: Capsule())
-                        .overlay(Capsule().stroke(SigningPalette.border, lineWidth: 1))
-
                         if store.isImporting {
                             HStack(spacing: 10) {
                                 ProgressView().tint(SigningPalette.accent)
@@ -131,9 +103,27 @@ struct ProjectsScreen: View {
                     .padding(.bottom, 22)
                 }
             }
-            .toolbar(.hidden, for: .navigationBar)
+            .navigationTitle("Library")
+            .navigationBarTitleDisplayMode(.large)
+            .searchable(text: $searchText, prompt: "Search Library")
             .navigationDestination(for: UUID.self) { id in
                 ProjectEditorScreen(store: store, projectID: id)
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button(action: onImport) {
+                            Label("Import IPA", systemImage: "folder")
+                        }
+                        Button(action: onOpenBrowser) {
+                            Label("Browse for IPA", systemImage: "globe.desk")
+                        }
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .accessibilityLabel("Add IPA")
+                    .disabled(store.isImporting || store.isSigning)
+                }
             }
             .tint(Color(hex: accentHex))
             .preferredColorScheme(SigningPalette.colorScheme(for: themeMode))

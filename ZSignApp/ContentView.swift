@@ -7,26 +7,26 @@ private enum MainTab: Hashable { case library, browser, settings }
 
 struct ContentView: View {
     @StateObject private var store = SignerStore()
-    @State private var selectedTab: MainTab = .library
+    @State private var selectedTab: MainTab = .browser
     @State private var importKind: ImportKind?
     @AppStorage("appearance.theme") private var themeMode = "dark"
     @AppStorage("appearance.accentHex") private var accentHex = "#F5AB38"
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            ProjectsScreen(store: store, onImport: { showImporter(.ipa) })
-                .tabItem { Label("Projects", systemImage: "cube.box.fill") }
-                .tag(MainTab.library)
             IPAWebBrowserScreen(store: store, onImportedIPA: { selectedTab = .library })
-                .tabItem { Label("Browser", systemImage: "safari") }
+                .tabItem { Label("Browser", systemImage: "globe.desk") }
                 .tag(MainTab.browser)
+            ProjectsScreen(
+                store: store,
+                onImport: { showImporter(.ipa) },
+                onOpenBrowser: { selectedTab = .browser }
+            )
+                .tabItem { Label("Library", systemImage: "square.grid.2x2") }
+                .tag(MainTab.library)
             SettingsHomeScreen(store: store, onImport: showImporter)
                 .tabItem { Label("Settings", systemImage: "gearshape") }
                 .tag(MainTab.settings)
-        }
-        .toolbar(.hidden, for: .tabBar)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            GlassTabBar(selection: $selectedTab)
         }
         .tint(Color(hex: accentHex))
         .preferredColorScheme(SigningPalette.colorScheme(for: themeMode))
@@ -63,48 +63,6 @@ struct ContentView: View {
         }
         selectedTab = url.pathExtension.lowercased() == "ipa" ? .library : .settings
         store.importFile(url, as: kind)
-    }
-}
-
-private struct GlassTabBar: View {
-    @Binding var selection: MainTab
-
-    var body: some View {
-        bar.glassEffect(.regular.interactive(), in: Capsule())
-    }
-
-    private var bar: some View {
-        HStack(spacing: 7) {
-            tabButton(.library, title: "Projects", symbol: "cube.box.fill")
-            tabButton(.browser, title: "Browser", symbol: "safari.fill")
-            tabButton(.settings, title: "Settings", symbol: "gearshape.fill")
-        }
-        .padding(8)
-        .padding(.horizontal, 26)
-        .padding(.top, 7)
-        .padding(.bottom, 6)
-    }
-
-    private func tabButton(_ tab: MainTab, title: String, symbol: String) -> some View {
-        Button {
-            withAnimation(.easeInOut(duration: 0.18)) { selection = tab }
-        } label: {
-            VStack(spacing: 4) {
-                Image(systemName: symbol).font(.system(size: 19, weight: .semibold))
-                Text(title).font(.system(size: 10, weight: selection == tab ? .semibold : .medium))
-            }
-            .foregroundStyle(selection == tab ? SigningPalette.accent : SigningPalette.secondary)
-            .frame(maxWidth: .infinity)
-            .frame(height: 48)
-            .background {
-                if selection == tab {
-                    Capsule().fill(SigningPalette.accent.opacity(0.13)).padding(.horizontal, 3)
-                }
-            }
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
     }
 }
 
