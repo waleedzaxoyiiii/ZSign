@@ -8,6 +8,8 @@ struct IPAWebBrowserScreen: View {
     @State private var address = ""
     @State private var isDownloading = false
     @State private var downloadProgress: Double?
+    @State private var downloadedBytes: Int64 = 0
+    @State private var expectedDownloadBytes: Int64?
     @State private var downloadTask: Task<Void, Never>?
     @State private var message: String?
     @AppStorage("appearance.theme") private var themeMode = "dark"
@@ -43,18 +45,6 @@ struct IPAWebBrowserScreen: View {
                             .disabled(!browser.webView.canGoForward)
                         Button { browser.webView.reload() } label: { Image(systemName: "arrow.clockwise") }
                         Spacer()
-                        if isDownloading {
-                            if let downloadProgress {
-                                ProgressView(value: downloadProgress)
-                                    .tint(SigningPalette.accent)
-                                    .frame(width: 54)
-                                Text("\(Int((downloadProgress * 100).rounded()))%")
-                                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                                    .foregroundStyle(SigningPalette.accent)
-                            } else {
-                                ProgressView().tint(SigningPalette.accent)
-                            }
-                        }
                         Button {
                             guard let url = URL(string: address) else { return }
                             startDownload(from: url)
@@ -68,6 +58,44 @@ struct IPAWebBrowserScreen: View {
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(SigningPalette.primary)
                     .padding(.horizontal, 5)
+
+                    if isDownloading {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Label("Downloading IPA", systemImage: "arrow.down.circle.fill")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(SigningPalette.primary)
+                                Spacer()
+                                if let downloadProgress {
+                                    Text("\(Int((downloadProgress * 100).rounded()))%")
+                                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                        .foregroundStyle(SigningPalette.accent)
+                                } else {
+                                    Text("Preparing…")
+                                        .font(.system(size: 12, weight: .medium))
+                                        .foregroundStyle(SigningPalette.secondary)
+                                }
+                            }
+                            if let downloadProgress {
+                                ProgressView(value: downloadProgress).tint(SigningPalette.accent)
+                            } else {
+                                ProgressView().tint(SigningPalette.accent)
+                            }
+                            HStack {
+                                Text(ByteCountFormatter.string(fromByteCount: downloadedBytes, countStyle: .file))
+                                Spacer()
+                                Text(expectedDownloadBytes.map {
+                                    ByteCountFormatter.string(fromByteCount: $0, countStyle: .file)
+                                } ?? "Total size unavailable")
+                            }
+                            .font(.system(size: 11, weight: .medium, design: .monospaced))
+                            .foregroundStyle(SigningPalette.secondary)
+                        }
+                        .padding(12)
+                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(SigningPalette.border, lineWidth: 1))
+                        .accessibilityElement(children: .combine)
+                    }
 
                     if let message {
                         Text(message).font(.system(size: 12, weight: .medium))
@@ -130,6 +158,8 @@ struct IPAWebBrowserScreen: View {
         }
         isDownloading = true
         downloadProgress = nil
+        downloadedBytes = 0
+        expectedDownloadBytes = nil
         message = "Downloading IPA…"
         defer {
             isDownloading = false
@@ -137,12 +167,11 @@ struct IPAWebBrowserScreen: View {
             downloadTask = nil
         }
         do {
-            let progressDelegate = BrowserDownloadProgressDelegate { progress in
+            let progressDelegate = BrowserDownloadProgressDelegate { written, expected in
                 Task { @MainActor in
-                    self.downloadProgress = progress
-                    if let progress {
-                        self.message = "Downloading IPA (\(Int((progress * 100).rounded()))%)…"
-                    }
+                    self.downloadedBytes = written
+                    self.expectedDownloadBytes = expected
+                    self.downloadProgress = expected.map { min(1, Double(written) / Double($0)) }
                 }
             }
             let (temporaryURL, response) = try await URLSession.shared.download(from: url, delegate: progressDelegate)
@@ -177,9 +206,9 @@ struct IPAWebBrowserScreen: View {
 }
 
 private final class BrowserDownloadProgressDelegate: NSObject, URLSessionDownloadDelegate {
-    private let onProgress: (Double?) -> Void
+    private let onProgress: (Int64, Int64?) -> Void
 
-    init(onProgress: @escaping (Double?) -> Void) {
+    init(onProgress: @escaping (Int64, Int64?) -> Void) {
         self.onProgress = onProgress
     }
 
@@ -189,10 +218,8 @@ private final class BrowserDownloadProgressDelegate: NSObject, URLSessionDownloa
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
                     didWriteData bytesWritten: Int64, totalBytesWritten: Int64,
                     totalBytesExpectedToWrite: Int64) {
-        let progress = totalBytesExpectedToWrite > 0
-            ? min(1, Double(totalBytesWritten) / Double(totalBytesExpectedToWrite))
-            : nil
-        DispatchQueue.main.async { self.onProgress(progress) }
+        let expectedBytes = totalBytesExpectedToWrite > 0 ? totalBytesExpectedToWrite : nil
+        DispatchQueue.main.async { self.onProgress(totalBytesWritten, expectedBytes) }
     }
 }
 

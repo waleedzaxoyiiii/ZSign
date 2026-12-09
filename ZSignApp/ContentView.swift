@@ -24,10 +24,6 @@ struct ContentView: View {
                 .tabItem { Label("Settings", systemImage: "gearshape") }
                 .tag(MainTab.settings)
         }
-        .toolbar(.hidden, for: .tabBar)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            GlassTabBar(selection: $selectedTab)
-        }
         .tint(Color(hex: accentHex))
         .preferredColorScheme(SigningPalette.colorScheme(for: themeMode))
         .onOpenURL { openSharedFile($0) }
@@ -63,48 +59,6 @@ struct ContentView: View {
         }
         selectedTab = url.pathExtension.lowercased() == "ipa" ? .library : .settings
         store.importFile(url, as: kind)
-    }
-}
-
-private struct GlassTabBar: View {
-    @Binding var selection: MainTab
-
-    var body: some View {
-        bar.glassEffect(.regular.interactive(), in: Capsule())
-    }
-
-    private var bar: some View {
-        HStack(spacing: 7) {
-            tabButton(.library, title: "Projects", symbol: "cube.box.fill")
-            tabButton(.browser, title: "Browser", symbol: "safari.fill")
-            tabButton(.settings, title: "Settings", symbol: "gearshape.fill")
-        }
-        .padding(8)
-        .padding(.horizontal, 26)
-        .padding(.top, 7)
-        .padding(.bottom, 6)
-    }
-
-    private func tabButton(_ tab: MainTab, title: String, symbol: String) -> some View {
-        Button {
-            withAnimation(.easeInOut(duration: 0.18)) { selection = tab }
-        } label: {
-            VStack(spacing: 4) {
-                Image(systemName: symbol).font(.system(size: 19, weight: .semibold))
-                Text(title).font(.system(size: 10, weight: selection == tab ? .semibold : .medium))
-            }
-            .foregroundStyle(selection == tab ? SigningPalette.accent : SigningPalette.secondary)
-            .frame(maxWidth: .infinity)
-            .frame(height: 48)
-            .background {
-                if selection == tab {
-                    Capsule().fill(SigningPalette.accent.opacity(0.13)).padding(.horizontal, 3)
-                }
-            }
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
     }
 }
 
@@ -524,11 +478,24 @@ private struct SettingsHomeScreen: View {
                 }
                 .scrollContentBackground(.hidden)
                 .listStyle(.insetGrouped)
+                .labelStyle(SettingsLabelStyle())
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .tint(Color(hex: accentHex))
             .preferredColorScheme(SigningPalette.colorScheme(for: themeMode))
+        }
+    }
+}
+
+private struct SettingsLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 12) {
+            configuration.icon
+                .frame(width: 38, height: 38)
+                .foregroundStyle(SigningPalette.accent)
+                .background(SigningPalette.accent.opacity(0.13), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            configuration.title.foregroundStyle(SigningPalette.primary)
         }
     }
 }
