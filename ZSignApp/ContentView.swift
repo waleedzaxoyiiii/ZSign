@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 import UIKit
 import PhotosUI
 
-private enum MainTab: Hashable { case library, settings }
+private enum MainTab: Hashable { case library, browser, settings }
 
 struct ContentView: View {
     @StateObject private var store = SignerStore()
@@ -14,9 +14,12 @@ struct ContentView: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            LibraryScreen(store: store, onImport: { showImporter(.ipa) })
-                .tabItem { Label("Home", systemImage: "square.grid.2x2") }
+            ProjectsScreen(store: store, onImport: { showImporter(.ipa) })
+                .tabItem { Label("Projects", systemImage: "cube.box.fill") }
                 .tag(MainTab.library)
+            IPAWebBrowserScreen(store: store)
+                .tabItem { Label("Browser", systemImage: "safari") }
+                .tag(MainTab.browser)
             CredentialScreen(store: store, onImport: showImporter)
                 .tabItem { Label("Settings", systemImage: "gearshape") }
                 .tag(MainTab.settings)
@@ -74,7 +77,7 @@ private struct SystemFileImporterView: UIViewControllerRepresentable {
     }
 }
 
-private enum SigningPalette {
+enum SigningPalette {
     private static var mode: String { UserDefaults.standard.string(forKey: "appearance.theme") ?? "dark" }
     static var background: Color { mode == "dark" ? Color(red: 0.035, green: 0.045, blue: 0.06) : Color(uiColor: .systemGroupedBackground) }
     static var panel: Color { mode == "dark" ? Color(red: 0.09, green: 0.105, blue: 0.12) : Color(uiColor: .secondarySystemGroupedBackground) }
@@ -197,7 +200,7 @@ private struct ProjectRow: View {
     }
 }
 
-private struct ProjectEditorScreen: View {
+struct ProjectEditorScreen: View {
     @ObservedObject var store: SignerStore
     let projectID: UUID
     @State private var draft: SigningProject
@@ -326,7 +329,8 @@ private struct ProjectEditorScreen: View {
             .font(.system(size: 12, weight: .semibold)).foregroundStyle(SigningPalette.accent)
         }
         .padding(17)
-        .background(SigningPalette.panel, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous).stroke(SigningPalette.border, lineWidth: 1))
     }
 
     private var signingSection: some View {
@@ -359,7 +363,8 @@ private struct ProjectEditorScreen: View {
             Text(store.statusText).font(.system(size: 12, weight: .medium)).foregroundStyle(SigningPalette.secondary)
         }
         .padding(17)
-        .background(SigningPalette.panel, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous).stroke(SigningPalette.border, lineWidth: 1))
     }
 
     @ViewBuilder private var signingOverlay: some View {
@@ -409,41 +414,28 @@ private struct CredentialScreen: View {
     let onImport: (ImportKind) -> Void
     @AppStorage("appearance.theme") private var themeMode = "dark"
     @AppStorage("appearance.accentHex") private var accentHex = "#F5AB38"
+    @AppStorage("credentials.p12DisplayName") private var p12DisplayName = ""
+    @AppStorage("credentials.profileDisplayName") private var profileDisplayName = ""
 
     var body: some View {
         NavigationStack {
             ZStack {
                 SigningPalette.background.ignoresSafeArea()
                 List {
-                    Section("APPEARANCE") {
-                        Picker("Theme", selection: $themeMode) {
-                            Text("System").tag("system")
-                            Text("Dark").tag("dark")
-                            Text("Light").tag("light")
-                        }
-                        .pickerStyle(.segmented)
-                        .listRowBackground(SigningPalette.panel)
-                        HStack {
-                            Text("Accent Color")
-                            Spacer()
-                            ColorPicker("Custom accent color", selection: Binding(
-                                get: { Color(hex: accentHex) },
-                                set: { accentHex = $0.hexString }
-                            ), supportsOpacity: false)
-                            .labelsHidden()
-                            .accessibilityLabel("Choose accent color")
+                    Section("PREFERENCES") {
+                        NavigationLink {
+                            AppearanceSettingsScreen()
+                        } label: {
+                            Label("Theme & Colors", systemImage: "paintpalette.fill")
+                                .foregroundStyle(SigningPalette.primary)
                         }
                         .listRowBackground(SigningPalette.panel)
-                        HStack(spacing: 14) {
-                            ForEach(["#F5AB38", "#4A9EFF", "#A879FF", "#35C98A", "#F06A9B"], id: \.self) { preset in
-                                Button { accentHex = preset } label: {
-                                    Circle().fill(Color(hex: preset)).frame(width: 25, height: 25)
-                                        .overlay(Circle().stroke(accentHex == preset ? SigningPalette.primary : .clear, lineWidth: 2))
-                                }
-                                .buttonStyle(.plain).accessibilityLabel("Accent color \(preset)")
-                            }
+                        NavigationLink {
+                            StorageSettingsScreen(store: store)
+                        } label: {
+                            Label("Storage & Cleanup", systemImage: "externaldrive.fill")
+                                .foregroundStyle(SigningPalette.primary)
                         }
-                        .padding(.vertical, 3)
                         .listRowBackground(SigningPalette.panel)
                     }
                     Section {
@@ -451,15 +443,25 @@ private struct CredentialScreen: View {
                             .font(.system(size: 13)).foregroundStyle(SigningPalette.secondary)
                             .listRowBackground(SigningPalette.background)
                     }
-                    Section("SIGNING CERTIFICATE") {
+                    Section("SIGN CERTIFICATES") {
                         if let p12URL = store.p12URL {
                             VStack(alignment: .leading, spacing: 8) {
-                                Label(p12URL.lastPathComponent, systemImage: "key.horizontal.fill")
-                                    .font(.system(size: 14, weight: .semibold)).foregroundStyle(SigningPalette.primary).lineLimit(1)
+                                TextField(p12URL.deletingPathExtension().lastPathComponent, text: $p12DisplayName)
+                                    .font(.system(size: 15, weight: .semibold)).textFieldStyle(SigningFieldStyle())
+                                    .accessibilityLabel("Certificate display name")
                                 if let details = store.certificateDetails {
-                                    Text(details.subject).font(.system(size: 12)).foregroundStyle(SigningPalette.secondary)
                                     Text(certificateState(details)).font(.system(size: 12, weight: .medium)).foregroundStyle(certificateColor(details))
                                     if let date = details.expiresAt { Text("Expires \(date.formatted(date: .abbreviated, time: .omitted))").font(.system(size: 11)).foregroundStyle(SigningPalette.secondary) }
+                                    DisclosureGroup("Full certificate details") {
+                                        VStack(alignment: .leading, spacing: 7) {
+                                            Text(details.subject).textSelection(.enabled)
+                                            if let start = details.validFrom { Text("Valid from \(start.formatted(date: .abbreviated, time: .omitted))") }
+                                            if let expiry = details.expiresAt { Text("Expires \(expiry.formatted(date: .abbreviated, time: .omitted))") }
+                                            Text(store.isCertificateInProfile ? "Certificate appears in the selected profile." : "Profile match is displayed for information only.")
+                                        }
+                                        .font(.system(size: 11)).foregroundStyle(SigningPalette.secondary).padding(.vertical, 5)
+                                    }
+                                    .font(.system(size: 12, weight: .medium)).tint(SigningPalette.accent)
                                 } else if let message = store.certificateError {
                                     Text(store.hasSavedPassword ? message : "Enter the password below to inspect this P12.")
                                         .font(.system(size: 12)).foregroundStyle(SigningPalette.secondary)
@@ -484,6 +486,7 @@ private struct CredentialScreen: View {
                                     get: { store.p12Password }, set: { store.updatePasswordDraft($0) }
                                 ))
                                 .textContentType(.password).textFieldStyle(SigningFieldStyle())
+                                .submitLabel(.done).onSubmit { store.savePassword() }
                                 Button("Save password in Keychain") { store.savePassword() }
                                     .font(.system(size: 13, weight: .semibold)).foregroundStyle(SigningPalette.accent)
                                 Text("This field disappears after saving. Deleting the P12 also deletes its saved password.")
@@ -516,25 +519,26 @@ private struct CredentialScreen: View {
                     Section("PROVISIONING PROFILE") {
                         if let profileURL = store.profileURL {
                             VStack(alignment: .leading, spacing: 7) {
-                                Label(profileURL.lastPathComponent, systemImage: "doc.badge.gearshape")
-                                    .font(.system(size: 14, weight: .semibold)).foregroundStyle(SigningPalette.primary).lineLimit(1)
+                                TextField(profileURL.deletingPathExtension().lastPathComponent, text: $profileDisplayName)
+                                    .font(.system(size: 15, weight: .semibold)).textFieldStyle(SigningFieldStyle())
+                                    .accessibilityLabel("Provisioning profile display name")
                                 if let details = store.profileDetails {
-                                    Text(details.name).font(.system(size: 12)).foregroundStyle(SigningPalette.secondary)
-                                    Text("Profile UUID: \(details.uuid ?? "Unavailable")")
-                                        .font(.system(size: 11, design: .monospaced)).foregroundStyle(SigningPalette.secondary).textSelection(.enabled)
                                     Text(profileState(details)).font(.system(size: 12, weight: .medium)).foregroundStyle(details.isExpired ? .red : (details.expiresAt == nil ? .orange : .green))
                                     if let expiry = details.expiresAt { Text("Expires \(expiry.formatted(date: .abbreviated, time: .omitted))").font(.system(size: 11)).foregroundStyle(SigningPalette.secondary) }
-                                    Text("Authorized App ID: \(details.authorizedBundleIdentifier ?? "Unavailable")")
-                                        .font(.system(size: 11, design: .monospaced)).foregroundStyle(SigningPalette.secondary).textSelection(.enabled)
-                                    Text("App ID Prefix: \(details.applicationIdentifierPrefixDescription) · Team ID: \(details.teamIdentifierDescription)")
-                                        .font(.system(size: 11, design: .monospaced)).foregroundStyle(SigningPalette.secondary).textSelection(.enabled)
-                                    Text(details.deviceScopeDescription).font(.system(size: 11)).foregroundStyle(SigningPalette.secondary)
-                                    if !details.includesAllDevices {
-                                        Text("This app cannot read the iPhone UDID using the public API, so it cannot confirm whether this device is registered in the profile.")
-                                            .font(.system(size: 11)).foregroundStyle(SigningPalette.secondary).lineSpacing(2)
+                                    DisclosureGroup("Full profile details") {
+                                        VStack(alignment: .leading, spacing: 7) {
+                                            Text("Profile name: \(details.name)")
+                                            Text("UUID: \(details.uuid ?? "Unavailable")").fontDesign(.monospaced).textSelection(.enabled)
+                                            Text("Authorized App ID: \(details.authorizedBundleIdentifier ?? "Unavailable")").fontDesign(.monospaced).textSelection(.enabled)
+                                            Text("App ID Prefix: \(details.applicationIdentifierPrefixDescription)").fontDesign(.monospaced).textSelection(.enabled)
+                                            Text("Team ID: \(details.teamIdentifierDescription)").fontDesign(.monospaced).textSelection(.enabled)
+                                            Text(details.deviceScopeDescription)
+                                            if !details.includesAllDevices { Text("iOS does not let this app confirm whether this device UDID is registered in the profile.") }
+                                            Text("These details are informational. The selected profile is passed directly to Zsign during signing.")
+                                        }
+                                        .font(.system(size: 11)).foregroundStyle(SigningPalette.secondary).padding(.vertical, 5)
                                     }
-                                    Text("Profile metadata is decoded for compatibility checks; this app does not independently verify Apple's CMS trust signature.")
-                                        .font(.system(size: 11)).foregroundStyle(SigningPalette.secondary).lineSpacing(2)
+                                    .font(.system(size: 12, weight: .medium)).tint(SigningPalette.accent)
                                 } else if let message = store.profileError {
                                     Text(message).font(.system(size: 12)).foregroundStyle(.orange)
                                 } else { ProgressView().tint(SigningPalette.accent) }
@@ -624,7 +628,7 @@ private struct SigningFieldStyle: TextFieldStyle {
 }
 
 
-private extension Color {
+extension Color {
     init(hex: String) {
         let value = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
         var number: UInt64 = 0

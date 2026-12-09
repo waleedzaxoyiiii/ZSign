@@ -24,6 +24,7 @@ final class SignerStore: ObservableObject {
     @Published var lastOutput: SignedIPA?
 
     var diagnosticLogURL: URL? { SigningDiagnostics.existingLogURL }
+    var canCleanGeneratedSignedIPAs: Bool { !isSigning && !isInstalling && installServer == nil }
 
     func reportError(_ error: Error, stage: String) {
         SigningDiagnostics.record(stage: stage, error: error)
@@ -62,13 +63,27 @@ final class SignerStore: ObservableObject {
 
     func importFile(_ source: URL, as kind: ImportKind) {
         guard !isImporting else { return }
+        if kind != .ipa && (isSigning || isInstalling) {
+            errorMessage = "Wait for signing and iOS installation handoff to finish before replacing signing credentials."
+            return
+        }
         switch kind {
         case .ipa: importIPA(source)
         case .p12, .profile: importCredential(source, kind: kind)
         }
     }
 
-    private func importIPA(_ source: URL) {
+    @discardableResult
+    func importDownloadedIPA(_ source: URL) -> Bool {
+        guard !isImporting else {
+            try? fileManager.removeItem(at: source)
+            return false
+        }
+        importIPA(source, removeSourceAfterImport: true)
+        return true
+    }
+
+    private func importIPA(_ source: URL, removeSourceAfterImport: Bool = false) {
         isImporting = true
         errorMessage = nil
         statusText = "Reading app information from the IPA…"
@@ -92,6 +107,7 @@ final class SignerStore: ObservableObject {
                 reportError(error, stage: "ipa-import")
                 statusText = "Could not import the IPA."
             }
+            if removeSourceAfterImport { try? fileManager.removeItem(at: source) }
             isImporting = false
         }
     }
@@ -122,6 +138,7 @@ final class SignerStore: ObservableObject {
                 case .p12:
                     p12URL = destination
                     defaults.set(destination.path, forKey: "p12Path")
+                    defaults.removeObject(forKey: "credentials.p12DisplayName")
                     PasswordKeychain.delete()
                     p12Password = ""
                     hasSavedPassword = false
@@ -130,6 +147,7 @@ final class SignerStore: ObservableObject {
                 case .profile:
                     profileURL = destination
                     defaults.set(destination.path, forKey: "profilePath")
+                    defaults.removeObject(forKey: "credentials.profileDisplayName")
                     statusText = "Provisioning profile imported."
                     refreshIdentityDetails()
                 case .ipa: break
@@ -169,9 +187,14 @@ final class SignerStore: ObservableObject {
     }
 
     func deleteP12() {
+        guard !isImporting && !isSigning && !isInstalling else {
+            errorMessage = "Wait for the current import, signing, or installation handoff to finish before deleting this certificate."
+            return
+        }
         if let p12URL { try? fileManager.removeItem(at: p12URL) }
         p12URL = nil
         defaults.removeObject(forKey: "p12Path")
+        defaults.removeObject(forKey: "credentials.p12DisplayName")
         PasswordKeychain.delete()
         p12Password = ""
         hasSavedPassword = false
@@ -183,9 +206,14 @@ final class SignerStore: ObservableObject {
     }
 
     func deleteProfile() {
+        guard !isImporting && !isSigning && !isInstalling else {
+            errorMessage = "Wait for the current import, signing, or installation handoff to finish before deleting this profile."
+            return
+        }
         if let profileURL { try? fileManager.removeItem(at: profileURL) }
         profileURL = nil
         defaults.removeObject(forKey: "profilePath")
+        defaults.removeObject(forKey: "credentials.profileDisplayName")
         profileDetails = nil
         profileError = nil
         statusText = "Provisioning profile deleted. Certificate and other app data were kept."
@@ -200,11 +228,35 @@ final class SignerStore: ObservableObject {
     func project(for id: UUID) -> SigningProject? { projects.first { $0.id == id } }
 
     func deleteProject(_ id: UUID) {
+        guard !isSigning && !isInstalling else {
+            errorMessage = "Wait for signing and iOS installation handoff to finish before deleting a project."
+            return
+        }
         guard let index = projects.firstIndex(where: { $0.id == id }) else { return }
         let project = projects.remove(at: index)
         try? fileManager.removeItem(atPath: project.folderPath)
         persistProjects()
         statusText = "IPA removed from the library."
+    }
+
+    @discardableResult
+    func deleteGeneratedSignedIPAs() -> Int64 {
+        guard canCleanGeneratedSignedIPAs else { return 0 }
+        var deletedBytes: Int64 = 0
+        for project in projects {
+            let outputFolder = URL(fileURLWithPath: project.folderPath).appendingPathComponent("Signed", isDirectory: true)
+            let files = (try? fileManager.contentsOfDirectory(at: outputFolder, includingPropertiesForKeys: [.fileSizeKey])) ?? []
+            for file in files where file.pathExtension.lowercased() == "ipa" {
+                let size = Int64((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+                do {
+                    try fileManager.removeItem(at: file)
+                    deletedBytes += size
+                    if lastOutput?.url == file { lastOutput = nil }
+                } catch { SigningDiagnostics.record(stage: "storage-cleanup", error: error) }
+            }
+        }
+        statusText = "Generated signed IPA files were cleared. Original IPA projects and credentials were kept."
+        return deletedBytes
     }
 
     func restoreOriginalMetadata(for id: UUID) {
