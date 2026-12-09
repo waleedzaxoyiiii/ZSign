@@ -17,8 +17,14 @@ GitHub Actions runs the unit tests and packages an **unsigned** iOS IPA as a bui
 
 ## Latest IPA
 
-Download [ZSign 1.1.10 (17) — unsigned IPA](https://github.com/waleedzaxoyiiii/ZSign/releases/download/v1.1.10/ZSign-1.1.10-17-unsigned.ipa) from Releases.
+Download [ZSign 1.1.11 (18) — unsigned IPA](https://github.com/waleedzaxoyiiii/ZSign/releases/download/v1.1.11/ZSign-1.1.11-18-unsigned.ipa) from Releases.
 
 ## Signing and installation flow
 
-P12 and provisioning-profile import, password storage in iOS Keychain, the ZSign invocation, and the loopback-server/OTA-manifest/`itms-services` iOS handoff are maintained in the existing signing implementation. The app validates the selected Bundle ID against the actual profile and never changes the user's chosen identifier silently.
+The app passes the selected P12, provisioning profile, password, and chosen Bundle ID directly to Zsign. It does not preflight profile authorization or silently replace the chosen Bundle ID. The certificate-management and app-customization features remain available.
+
+The installation handoff uses the local IPA server, manifest, and `itms-services` URL. iOS handles the final installation after the system prompt. The app cannot confirm that iOS completed installation.
+
+## Pinned Zsign profile behavior
+
+The current Zsign source removes `embedded.mobileprovision` during signing and writes the selected profile back only when `removeProvision` is `true`. This release preserves the reference call with `removeProvision: false`, as requested. CI tests and the unsigned IPA do not verify profile embedding or on-device installation.
