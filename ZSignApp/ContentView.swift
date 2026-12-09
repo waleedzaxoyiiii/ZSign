@@ -24,6 +24,7 @@ struct ContentView: View {
             )
                 .tabItem { Label("Library", systemImage: "square.grid.2x2") }
                 .tag(MainTab.library)
+                .badge(store.projects.isEmpty ? nil : Text("\(store.projects.count)"))
             SettingsHomeScreen(store: store, onImport: showImporter)
                 .tabItem { Label("Settings", systemImage: "gearshape") }
                 .tag(MainTab.settings)

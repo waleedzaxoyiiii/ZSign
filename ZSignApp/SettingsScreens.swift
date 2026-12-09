@@ -9,26 +9,22 @@ struct ProjectOrderSettingsScreen: View {
     var body: some View {
         ZStack {
             SigningPalette.background.ignoresSafeArea()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("Choose how imported IPA projects are arranged.")
-                        .font(.system(size: 14)).foregroundStyle(SigningPalette.secondary)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Picker("Project order", selection: $sortOrder) {
-                            Text("Recently Added").tag("recent")
-                            Text("App Name").tag("name")
-                            Text("Largest IPA").tag("largest")
-                        }
-                        .pickerStyle(.inline)
-                        Text("This changes list order only. It does not modify the IPA or its signing settings.")
-                            .font(.system(size: 12)).foregroundStyle(SigningPalette.secondary)
+            List {
+                Section {
+                    Picker("Project order", selection: $sortOrder) {
+                        Text("Recently Added").tag("recent")
+                        Text("App Name").tag("name")
+                        Text("Largest IPA").tag("largest")
                     }
-                    .padding(16)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(SigningPalette.border, lineWidth: 1))
+                    .pickerStyle(.inline)
+                } header: {
+                    Text("Arrange the library")
+                } footer: {
+                    Text("This changes list order only. It does not modify the IPA or its signing settings.")
                 }
-                .padding(18)
             }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
         }
         .navigationTitle("Project Order")
         .navigationBarTitleDisplayMode(.inline)
@@ -47,33 +43,28 @@ struct BrowserDataSettingsScreen: View {
     var body: some View {
         ZStack {
             SigningPalette.background.ignoresSafeArea()
-            VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Website Data")
-                        .font(.system(size: 19, weight: .bold, design: .rounded)).foregroundStyle(SigningPalette.primary)
-                    Text("Remove cookies, cached files, and local website data saved by the in-app browser. This may sign you out of websites. It does not remove IPA projects or signing credentials.")
-                        .font(.system(size: 13)).foregroundStyle(SigningPalette.secondary)
-                    Button { confirmClear = true } label: {
-                        HStack {
-                            if isClearing { ProgressView().tint(SigningPalette.onAccent) }
-                            Text(isClearing ? "Clearing…" : "Clear Browser Website Data")
-                                .font(.system(size: 14, weight: .bold))
-                        }
-                        .frame(maxWidth: .infinity).padding(.vertical, 13)
-                        .background(SigningPalette.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .foregroundStyle(SigningPalette.onAccent)
+            List {
+                Section {
+                    Text("Remove cookies, cached files, and local website data saved by the in-app browser. This may sign you out of websites.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(SigningPalette.secondary)
+                    Button(role: .destructive) { confirmClear = true } label: {
+                        Label(isClearing ? "Clearing…" : "Clear Browser Website Data", systemImage: "trash")
                     }
                     .disabled(isClearing)
                     if let message {
-                        Text(message).font(.system(size: 12)).foregroundStyle(SigningPalette.secondary)
+                        Text(message)
+                            .font(.system(size: 12))
+                            .foregroundStyle(SigningPalette.secondary)
                     }
+                } header: {
+                    Text("Website Data")
+                } footer: {
+                    Text("IPA projects and signing credentials are kept when browser data is cleared.")
                 }
-                .padding(18)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(SigningPalette.border, lineWidth: 1))
-                Spacer(minLength: 0)
             }
-            .padding(18)
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
         }
         .navigationTitle("Browser Data")
         .navigationBarTitleDisplayMode(.inline)
@@ -109,48 +100,47 @@ struct AppearanceSettingsScreen: View {
     var body: some View {
         ZStack {
             SigningPalette.background.ignoresSafeArea()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text("Appearance")
-                            .font(.system(size: 20, weight: .bold, design: .rounded))
+            List {
+                Section {
+                    Picker("Theme", selection: $themeMode) {
+                        Text("System").tag("system")
+                        Text("Dark").tag("dark")
+                        Text("Light").tag("light")
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("Appearance")
+                }
+
+                Section {
+                    HStack {
+                        Text("Custom accent color")
                             .foregroundStyle(SigningPalette.primary)
-                        Picker("Theme", selection: $themeMode) {
-                            Text("System").tag("system")
-                            Text("Dark").tag("dark")
-                            Text("Light").tag("light")
-                        }
-                        .pickerStyle(.segmented)
-                        HStack {
-                            Text("Custom accent color").foregroundStyle(SigningPalette.primary)
-                            Spacer()
-                            ColorPicker("Choose accent color", selection: Binding(
-                                get: { Color(hex: accentHex) },
-                                set: { accentHex = $0.hexString }
-                            ), supportsOpacity: false)
-                            .labelsHidden()
-                        }
-                        HStack(spacing: 14) {
-                            ForEach(presets, id: \.self) { preset in
-                                Button { accentHex = preset } label: {
-                                    Circle().fill(Color(hex: preset)).frame(width: 30, height: 30)
-                                        .overlay(Circle().stroke(accentHex == preset ? SigningPalette.primary : .clear, lineWidth: 2))
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Select accent color \(preset)")
+                        Spacer()
+                        ColorPicker("Choose accent color", selection: Binding(
+                            get: { Color(hex: accentHex) },
+                            set: { accentHex = $0.hexString }
+                        ), supportsOpacity: false)
+                        .labelsHidden()
+                    }
+                    HStack(spacing: 14) {
+                        ForEach(presets, id: \.self) { preset in
+                            Button { accentHex = preset } label: {
+                                Circle().fill(Color(hex: preset)).frame(width: 30, height: 30)
+                                    .overlay(Circle().stroke(accentHex == preset ? SigningPalette.primary : .clear, lineWidth: 2))
                             }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Select accent color \(preset)")
                         }
                     }
-                    .padding(18)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(SigningPalette.border, lineWidth: 1))
-
-                    Text("The glass-style panels follow the selected system appearance. Accent colors affect buttons and interactive controls.")
-                        .font(.system(size: 13)).foregroundStyle(SigningPalette.secondary)
-                        .padding(.horizontal, 4)
+                } header: {
+                    Text("Accent Color")
+                } footer: {
+                    Text("Panels follow the selected system appearance. Accent colors affect buttons and interactive controls.")
                 }
-                .padding(18)
             }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
         }
         .navigationTitle("Theme & Colors")
         .navigationBarTitleDisplayMode(.inline)

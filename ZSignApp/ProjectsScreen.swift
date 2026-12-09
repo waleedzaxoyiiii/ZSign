@@ -32,76 +32,103 @@ struct ProjectsScreen: View {
         NavigationStack {
             ZStack {
                 SigningPalette.background.ignoresSafeArea()
-                ScrollView {
-                    VStack(spacing: 18) {
-                        if store.isImporting {
-                            HStack(spacing: 10) {
+                List {
+                    if store.isImporting {
+                        Section {
+                            HStack(spacing: 11) {
                                 ProgressView().tint(SigningPalette.accent)
-                                Text(store.statusText).font(.system(size: 13, weight: .medium))
-                                    .foregroundStyle(SigningPalette.secondary)
-                                Spacer()
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Importing IPA")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(SigningPalette.primary)
+                                    Text(store.statusText)
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(SigningPalette.secondary)
+                                }
+                                Spacer(minLength: 0)
                             }
-                            .padding(14)
-                            .glassPanel(cornerRadius: 18)
+                            .padding(.vertical, 5)
+                            .listRowBackground(SigningPalette.panel)
                         }
+                    }
 
+                    Section {
                         if visibleProjects.isEmpty {
-                            VStack(spacing: 12) {
-                                Image(systemName: searchText.isEmpty ? "square.stack.3d.up" : "magnifyingglass")
-                                    .font(.system(size: 30)).foregroundStyle(SigningPalette.accent)
-                                Text(searchText.isEmpty ? "No Projects Yet" : "No Matches")
-                                    .font(.system(size: 18, weight: .semibold)).foregroundStyle(SigningPalette.primary)
-                                Text(searchText.isEmpty ? "Add an IPA to view its real app details and sign it on this iPhone." : "Try another app name or Bundle ID.")
-                                    .font(.system(size: 13)).foregroundStyle(SigningPalette.secondary)
-                                    .multilineTextAlignment(.center)
-                                if searchText.isEmpty {
-                                    Button(action: onImport) {
-                                        Label("Choose IPA", systemImage: "plus")
-                                            .font(.system(size: 14, weight: .semibold))
-                                            .padding(.horizontal, 18).padding(.vertical, 11)
-                                            .background(SigningPalette.accent, in: Capsule())
-                                            .foregroundStyle(SigningPalette.onAccent)
+                            if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                ContentUnavailableView {
+                                    Label("No Apps", systemImage: "square.grid.2x2")
+                                } description: {
+                                    Text("Import an IPA or browse for one to start your library.")
+                                } actions: {
+                                    Menu {
+                                        Button(action: onImport) {
+                                            Label("Import from Files", systemImage: "folder")
+                                        }
+                                        Button(action: onOpenBrowser) {
+                                            Label("Browse for IPA", systemImage: "globe.desk")
+                                        }
+                                    } label: {
+                                        Label("Add IPA", systemImage: "plus")
                                     }
                                     .disabled(store.isImporting || store.isSigning)
                                 }
+                                .frame(minHeight: 260)
+                                .listRowBackground(SigningPalette.background)
+                                .listRowSeparator(.hidden)
+                            } else {
+                                ContentUnavailableView.search(text: searchText)
+                                    .frame(minHeight: 220)
+                                    .listRowBackground(SigningPalette.background)
+                                    .listRowSeparator(.hidden)
                             }
-                            .frame(maxWidth: .infinity)
-                            .padding(24)
-                            .glassPanel(cornerRadius: 23)
                         } else {
-                            LazyVStack(spacing: 13) {
-                                ForEach(visibleProjects) { project in
-                                    NavigationLink(value: project.id) {
-                                        ProjectCard(project: project)
+                            ForEach(visibleProjects) { project in
+                                NavigationLink(value: project.id) {
+                                    ProjectLibraryRow(project: project)
+                                }
+                                .listRowBackground(SigningPalette.panel)
+                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                    Button(role: .destructive) {
+                                        store.deleteProject(project.id)
+                                    } label: {
+                                        Label("Delete", systemImage: "trash")
                                     }
-                                    .buttonStyle(.plain)
-                                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                        Button(role: .destructive) { store.deleteProject(project.id) } label: {
-                                            Label("Delete", systemImage: "trash")
-                                        }
-                                    }
-                                    .contextMenu {
-                                        Button(role: .destructive) {
-                                            store.deleteProject(project.id)
-                                        } label: {
-                                            Label("Delete Project", systemImage: "trash")
-                                        }
+                                }
+                                .contextMenu {
+                                    Button(role: .destructive) {
+                                        store.deleteProject(project.id)
+                                    } label: {
+                                        Label("Delete Project", systemImage: "trash")
                                     }
                                 }
                             }
                         }
-
-                        if !store.statusText.isEmpty && !store.isImporting {
-                            Text(store.statusText)
-                                .font(.system(size: 11, weight: .medium))
+                    } header: {
+                        HStack {
+                            Text("Imported Apps")
+                            Spacer()
+                            Text("\(visibleProjects.count)")
+                                .font(.system(size: 12, weight: .semibold, design: .rounded))
                                 .foregroundStyle(SigningPalette.secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .background(SigningPalette.field, in: Capsule())
+                                .accessibilityLabel("\(visibleProjects.count) apps")
                         }
                     }
-                    .padding(.horizontal, 18)
-                    .padding(.top, 10)
-                    .padding(.bottom, 22)
+
+                    if !store.statusText.isEmpty && !store.isImporting {
+                        Section {
+                            Text(store.statusText)
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(SigningPalette.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .listRowBackground(SigningPalette.background)
+                        }
+                    }
                 }
+                .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
             }
             .navigationTitle("Library")
             .navigationBarTitleDisplayMode(.large)
@@ -113,7 +140,7 @@ struct ProjectsScreen: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button(action: onImport) {
-                            Label("Import IPA", systemImage: "folder")
+                            Label("Import from Files", systemImage: "folder")
                         }
                         Button(action: onOpenBrowser) {
                             Label("Browse for IPA", systemImage: "globe.desk")
@@ -131,66 +158,49 @@ struct ProjectsScreen: View {
     }
 }
 
-private struct ProjectCard: View {
+private struct ProjectLibraryRow: View {
     let project: SigningProject
 
     var body: some View {
-        HStack(spacing: 15) {
+        HStack(spacing: 13) {
             Group {
                 if let path = project.replacementIconPath ?? project.previewIconPath,
                    let image = UIImage(contentsOfFile: path) {
-                    Image(uiImage: image).resizable().scaledToFill()
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
                 } else {
                     Image(systemName: "app.fill")
-                        .font(.system(size: 28)).foregroundStyle(SigningPalette.accent)
+                        .font(.system(size: 25, weight: .medium))
+                        .foregroundStyle(SigningPalette.accent)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(SigningPalette.field)
                 }
             }
-            .frame(width: 64, height: 64)
-            .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+            .frame(width: 54, height: 54)
+            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
 
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: 5) {
                 Text(project.displayName)
-                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(SigningPalette.primary)
                     .lineLimit(1)
                 Text(project.bundleIdentifier)
-                    .font(.system(size: 12, design: .monospaced))
+                    .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(SigningPalette.secondary)
                     .lineLimit(1)
-                HStack(spacing: 8) {
-                    InfoPill(text: "v\(project.version)", tint: .blue)
-                    InfoPill(text: ByteCountFormatter.string(fromByteCount: project.fileSizeBytes, countStyle: .file), tint: SigningPalette.secondary)
+                HStack(spacing: 7) {
+                    Text("v\(project.version)")
+                    Text("·")
+                    Text(ByteCountFormatter.string(fromByteCount: project.fileSizeBytes, countStyle: .file))
                 }
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(SigningPalette.secondary)
+                .lineLimit(1)
             }
             Spacer(minLength: 0)
-            Image(systemName: "chevron.right")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(SigningPalette.secondary)
         }
-        .padding(16)
-        .glassPanel(cornerRadius: 23)
-        .contentShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
-    }
-}
-
-private struct InfoPill: View {
-    let text: String
-    let tint: Color
-    var body: some View {
-        Text(text)
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(tint)
-            .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(tint.opacity(0.12), in: Capsule())
-            .lineLimit(1)
-    }
-}
-
-private extension View {
-    func glassPanel(cornerRadius: CGFloat) -> some View {
-        background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).stroke(SigningPalette.border, lineWidth: 1))
+        .padding(.vertical, 5)
+        .contentShape(Rectangle())
     }
 }
