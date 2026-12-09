@@ -7,16 +7,13 @@ private enum MainTab: Hashable { case library, browser, settings }
 
 struct ContentView: View {
     @StateObject private var store = SignerStore()
-    @State private var selectedTab: MainTab = .browser
+    @State private var selectedTab: MainTab = .library
     @State private var importKind: ImportKind?
     @AppStorage("appearance.theme") private var themeMode = "dark"
     @AppStorage("appearance.accentHex") private var accentHex = "#F5AB38"
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            IPAWebBrowserScreen(store: store, onImportedIPA: { selectedTab = .library })
-                .tabItem { Label("Browser", systemImage: "globe.desk") }
-                .tag(MainTab.browser)
             ProjectsScreen(
                 store: store,
                 onImport: { showImporter(.ipa) },
@@ -25,6 +22,9 @@ struct ContentView: View {
                 .tabItem { Label("Library", systemImage: "square.grid.2x2") }
                 .tag(MainTab.library)
                 .badge(store.projects.isEmpty ? nil : Text("\(store.projects.count)"))
+            IPAWebBrowserScreen(store: store, onImportedIPA: { selectedTab = .library })
+                .tabItem { Label("Browser", systemImage: "globe.desk") }
+                .tag(MainTab.browser)
             SettingsHomeScreen(store: store, onImport: showImporter)
                 .tabItem { Label("Settings", systemImage: "gearshape") }
                 .tag(MainTab.settings)
