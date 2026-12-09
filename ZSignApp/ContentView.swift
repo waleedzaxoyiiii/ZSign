@@ -528,10 +528,10 @@ private struct CredentialScreen: View {
                                     DisclosureGroup("Full profile details") {
                                         VStack(alignment: .leading, spacing: 7) {
                                             Text("Profile name: \(details.name)")
-                                            Text("UUID: \(details.uuid ?? "Unavailable")").fontDesign(.monospaced).textSelection(.enabled)
-                                            Text("Authorized App ID: \(details.authorizedBundleIdentifier ?? "Unavailable")").fontDesign(.monospaced).textSelection(.enabled)
-                                            Text("App ID Prefix: \(details.applicationIdentifierPrefixDescription)").fontDesign(.monospaced).textSelection(.enabled)
-                                            Text("Team ID: \(details.teamIdentifierDescription)").fontDesign(.monospaced).textSelection(.enabled)
+                                            Text("UUID: \(details.uuid ?? "Unavailable")").font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
+                                            Text("Authorized App ID: \(details.authorizedBundleIdentifier ?? "Unavailable")").font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
+                                            Text("App ID Prefix: \(details.applicationIdentifierPrefixDescription)").font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
+                                            Text("Team ID: \(details.teamIdentifierDescription)").font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
                                             Text(details.deviceScopeDescription)
                                             if !details.includesAllDevices { Text("iOS does not let this app confirm whether this device UDID is registered in the profile.") }
                                             Text("These details are informational. The selected profile is passed directly to Zsign during signing.")
